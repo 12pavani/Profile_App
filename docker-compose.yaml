@@ -31,10 +31,13 @@ services:
     image: profile-backend:${BUILD_NUMBER}
 
     ports:
-      - "8080:8080"
+      - "8000:8000"
 
     environment:
       - MONGO_URI=mongodb://admin:password@mongodb:27017/admin
+
+    depends_on:
+      - mongodb
 
   profile-frontend:
     image: profile-frontend:${BUILD_NUMBER}
