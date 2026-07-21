@@ -49,7 +49,7 @@ app.use(express.json());
 
 // MongoDB Connection
 const uri =
-  "mongodb://admin:password@localhost:27017/?authSource=admin";
+  "mongodb://admin:password@mongodb:27017/?authSource=admin";
 
 const client = new MongoClient(uri);
 
