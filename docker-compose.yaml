@@ -26,6 +26,24 @@ services:
 
     depends_on:
       - mongodb
+
+  profile-backend:
+    image: profile-backend:${BUILD_NUMBER}
+
+    ports:
+      - "8080:8080"
+
+    environment:
+      - MONGO_URI=mongodb://admin:password@mongodb:27017/admin
+
+  profile-frontend:
+    image: profile-frontend:${BUILD_NUMBER}
+
+    ports:
+      - "3000:3000"
+
+    depends_on:
+      - profile-backend
       
 volumes:
   mongo-data:
