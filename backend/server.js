@@ -43,9 +43,11 @@ const cors = require("cors");
 const { MongoClient } = require("mongodb");
 
 const app = express();
+const path = require("path");
 
 app.use(cors());
 app.use(express.json());
+app.use("/images", express.static(path.join(__dirname, "images")));
 
 // MongoDB Connection
 const uri =
@@ -100,7 +102,7 @@ app.get("/profile", async (req, res) => {
         email: "pavani.vislavath@example.com",
         interests: "devops",
         image:
-          "images/profile.jpeg"
+          "http://localhost:8000/images/profile.jpeg"
       };
 
       await usersCollection.insertOne(user);
