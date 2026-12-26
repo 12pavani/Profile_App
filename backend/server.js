@@ -100,7 +100,7 @@ app.get("/profile", async (req, res) => {
         email: "pavani.vislavath@example.com",
         interests: "devops",
         image:
-          "https://media.licdn.com/dms/image/v2/D5603AQHRwgH-wOGhrw/profile-displayphoto-scale_400_400/B56Ztw9LcxGsAk-/0/1767126647489?e=2147483647&v=beta&t=h77i5crR_pdV9f76rtTEqxb1JhywFiwUzcupCiDMNk8"
+          "images/profile.jpeg"
       };
 
       await usersCollection.insertOne(user);
