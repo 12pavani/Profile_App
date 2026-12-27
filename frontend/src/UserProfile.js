@@ -47,7 +47,11 @@ function UserProfile() {
   };
 
   if (loading) {
-    return <h1>Loading Profile...</h1>;
+    return (
+      <div className="container">
+        <h1>Loading Profile...</h1>
+      </div>
+    );
   }
 
   return (
