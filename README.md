@@ -328,6 +328,137 @@ kubectl get nodes
 
 <details>
 <summary><b>Kubernetes troubleshooting and interview notes</b></summary>
+
+\<a name="kubernetes">\</a>
+
+## Kubernetes Extension (In Progress)
+
+The next phase is to run this application on a local Kubernetes cluster using **Minikube** and **kubectl**.
+
+The objective is to understand how Kubernetes manages containerized applications through Deployments, Services, networking, scaling, and persistent storage.
+
+### Introduction to Kubernetes
+
+Kubernetes is an open-source container orchestration platform used to automate the deployment, scaling, and management of containerized applications.
+
+While Docker is used to build and run containers, Kubernetes manages containerized applications across a cluster. It provides capabilities such as automated scheduling, scaling, service discovery, and self-healing.
+
+### Local Kubernetes Environment
+
+For hands-on learning, Minikube is used to create a local Kubernetes cluster on the development machine.
+
+The following tools are used:
+
+\<table>   \<thead>     \<tr>\<th>Tool\</th>\<th>Purpose\</th>\</tr>   \</thead>   \<tbody>     \<tr>\<td>\<b>Minikube\</b>\</td>\<td>Creates and manages a local Kubernetes cluster.\</td>\</tr>     \<tr>\<td>\<b>kubectl\</b>\</td>\<td>Command-line tool used to communicate with and manage Kubernetes resources.\</td>\</tr>     \<tr>\<td>\<b>Docker\</b>\</td>\<td>Provides the container runtime environment for the Minikube Docker driver.\</td>\</tr>   \</tbody> \</table>
+
+### 1. Install Minikube
+
+Minikube was installed using Homebrew on macOS.
+
+```bash
+brew install minikube
+```
+
+Verify the installation:
+
+```bash
+minikube version
+```
+
+**Installed version:** `v1.39.0`
+
+### 2. Install kubectl
+
+kubectl was installed using Homebrew.
+
+```bash
+brew install kubectl
+```
+
+Verify the client installation:
+
+```bash
+kubectl version --client
+```
+
+kubectl is used to interact with the Kubernetes API server and manage resources such as Pods, Deployments, and Services.
+
+### 3. Check Kubernetes Context
+
+A Kubernetes context identifies the cluster, user, and namespace that kubectl uses when communicating with a Kubernetes cluster.
+
+Check the current context:
+
+```bash
+kubectl config current-context
+```
+
+List the available contexts:
+
+```bash
+kubectl config get-contexts
+```
+
+At this stage, no current context was configured because a Kubernetes cluster had not yet been started successfully.
+
+### 4. Start the Minikube Cluster
+
+Attempted to start the local Kubernetes cluster using:
+
+```bash
+minikube start
+```
+
+Minikube attempted to use the Docker driver but could not connect to the Docker daemon because the Docker socket was unavailable.
+
+**Error encountered:**
+
+```text
+failed to connect to the docker API
+dial unix .../.docker/run/docker.sock:
+connect: no such file or directory
+```
+
+**Current status:** Minikube cluster startup is pending until Docker daemon connectivity is resolved.
+
+### Current Progress
+
+- [x] Installed Minikube.
+- [x] Verified Minikube installation.
+- [x] Installed kubectl.
+- [x] Verified kubectl client installation.
+- [x] Checked Kubernetes context configuration.
+- [ ] Resolve Docker daemon connectivity.
+- [ ] Start the Minikube cluster.
+- [ ] Verify cluster connectivity using kubectl.
+- [ ] Explore Kubernetes nodes, Pods, Deployments, and Services.
+- [ ] Deploy the application using Kubernetes.
+
+\<details>
+\<summary>\<b>Manifests\</b>\</summary>
+
+\<br>
+
+The Kubernetes manifest files will be documented here as we configure and understand each resource.
+
+\</details>
+
+\<details> \<summary>\<b>Deployment steps\</b>\</summary>
+
+\<br>
+
+\<i>To be added as the Kubernetes deployment progresses.\</i>
+
+\</details>
+
+\<details> \<summary>\<b>Kubernetes troubleshooting and interview notes\</b>\</summary>
+
+\<br>
+
+\<i>To be added as we explore Kubernetes concepts and resolve issues.\</i>
+
+\</details>
+
 <br>
 
 <i>To be added.</i>
