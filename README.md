@@ -712,3 +712,129 @@ vislavathpavani5123/profile-frontend:66</code></pre>
 <p>These are the existing application images that will be reused for Kubernetes deployment instead of building new images.</p>
 
 <p><b>Next Step:</b> Load the existing backend Docker image into Minikube and configure its Kubernetes Deployment and Service.</p>
+
+
+
+
+\<h3>13. Loading Application Docker Images into Minikube\</h3>
+
+\<p>Loaded the existing Backend and Frontend Docker images into the Minikube environment.\</p>
+
+\<p>\<b>Backend Image:\</b>\</p>
+
+\<pre>\<code>minikube image load vislavathpavani5123/profile-backend:66\</code>\</pre>
+
+\<p>\<b>Frontend Image:\</b>\</p>
+
+\<pre>\<code>minikube image load vislavathpavani5123/profile-frontend:66\</code>\</pre>
+
+\<p>Verified that both images were available inside Minikube:\</p>
+
+\<pre>\<code>minikube image ls | grep profile\</code>\</pre>
+
+\<h3>14. Deploying MongoDB in Kubernetes\</h3>
+
+\<p>Created the MongoDB Deployment using \<code>kubernetes/mongodb-deployment.yaml\</code>.\</p>
+
+\<p>Configured the MongoDB container with one replica, container port \<code>27017\</code>, root username and password through environment variables, and an \<code>emptyDir\</code> volume mounted at \<code>/data/db\</code>.\</p>
+
+\<p>Created \<code>kubernetes/mongodb-service.yaml\</code> to expose MongoDB internally using a ClusterIP Service on port \<code>27017\</code>.\</p>
+
+\<p>Applied both configurations:\</p>
+
+\<pre>\<code>kubectl apply -f kubernetes/mongodb-deployment.yaml
+kubectl apply -f kubernetes/mongodb-service.yaml\</code>\</pre>
+
+\<h3>15. Deploying Mongo Express in Kubernetes\</h3>
+
+\<p>Created the Mongo Express Deployment using \<code>kubernetes/mongo-express-deployment.yaml\</code>.\</p>
+
+\<p>Configured Mongo Express to connect to MongoDB through the Kubernetes Service name:\</p>
+
+\<pre>\<code>mongodb://admin\:password\@mongodb:27017/admin\</code>\</pre>
+
+\<p>Created \<code>kubernetes/mongo-express-service.yaml\</code> with a ClusterIP Service on port \<code>8081\</code>.\</p>
+
+\<p>Applied both configurations:\</p>
+
+\<pre>\<code>kubectl apply -f kubernetes/mongo-express-deployment.yaml
+kubectl apply -f kubernetes/mongo-express-service.yaml\</code>\</pre>
+
+\<p>Verified that both MongoDB and Mongo Express Pods were running successfully.\</p>
+
+\<h3>16. Deploying the Profile Backend in Kubernetes\</h3>
+
+\<p>Created the Backend Deployment using \<code>kubernetes/backend-deployment.yaml\</code>.\</p>
+
+\<p>Configured the Backend container with the existing Docker image, container port \<code>8000\</code>, and image pull policy \<code>IfNotPresent\</code>.\</p>
+
+\<p>Configured the \<code>MONGO_URI\</code> environment variable to connect to MongoDB through its Kubernetes Service:\</p>
+
+\<pre>\<code>mongodb://admin\:password\@mongodb:27017/admin\</code>\</pre>
+
+\<p>Created \<code>kubernetes/backend-service.yaml\</code> with a ClusterIP Service on port \<code>8000\</code>.\</p>
+
+\<p>Applied both configurations:\</p>
+
+\<pre>\<code>kubectl apply -f kubernetes/backend-deployment.yaml
+kubectl apply -f kubernetes/backend-service.yaml\</code>\</pre>
+
+\<h3>17. Deploying the Profile Frontend in Kubernetes\</h3>
+
+\<p>Before configuring the Frontend Deployment, checked the frontend source code to identify the backend API endpoint.\</p>
+
+\<pre>\<code>grep -rn "localhost:8000\\|/profile" . --exclude-dir=node_modules --exclude-dir=.git\</code>\</pre>
+
+\<p>The React application uses the following backend API endpoint:\</p>
+
+\<pre>\<code>[http://localhost:8000/profile](http://localhost:8000/profile)\</code>\</pre>
+
+\<p>Created the Frontend Deployment using \<code>kubernetes/frontend-deployment.yaml\</code>.\</p>
+
+\<p>Configured the Frontend container with the existing Docker image, container port \<code>3000\</code>, image pull policy \<code>IfNotPresent\</code>, and one replica.\</p>
+
+\<p>Created \<code>kubernetes/frontend-service.yaml\</code> with a ClusterIP Service on port \<code>3000\</code>.\</p>
+
+\<p>Applied both configurations:\</p>
+
+\<pre>\<code>kubectl apply -f kubernetes/frontend-deployment.yaml
+kubectl apply -f kubernetes/frontend-service.yaml\</code>\</pre>
+
+\<h3>18. Verifying Kubernetes Deployments and Services\</h3>
+
+\<p>Verified the status of all Pods, Deployments, and Services:\</p>
+
+\<pre>\<code>kubectl get pods kubectl get deployments kubectl get services\</code>\</pre>
+
+\<p>All four application components were running successfully:\</p>
+
+\<ul> \<li>MongoDB\</li> \<li>Mongo Express\</li> \<li>Profile Backend\</li> \<li>Profile Frontend\</li> \</ul>
+
+\<p>Each Deployment showed \<code>1/1\</code> ready.\</p>
+
+\<h3>19. Accessing the Application Using Port Forwarding\</h3>
+
+\<p>Since the Frontend and Backend Services use the ClusterIP type, configured port forwarding to access them from the local machine.\</p>
+
+\<p>\<b>Frontend:\</b>\</p>
+
+\<pre>\<code>kubectl port-forward service/profile-frontend 3000:3000\</code>\</pre>
+
+\<p>\<b>Backend:\</b>\</p>
+
+\<pre>\<code>kubectl port-forward service/profile-backend 8000:8000\</code>\</pre>
+
+\<p>Kept both port-forwarding sessions running in separate terminals.\</p>
+
+\<p>Accessed the React application through:\</p>
+
+\<pre>\<code>[http://localhost:3000](http://localhost:3000)\</code>\</pre>
+
+\<p>The frontend communicates with the backend through:\</p>
+
+\<pre>\<code>[http://localhost:8000/profile](http://localhost:8000/profile)\</code>\</pre>
+
+\<p>Successfully accessed the application in the browser and tested updating the profile interest. After refreshing the page, the updated value was still displayed.\</p>
+
+\<p>\<b>Note:\</b> MongoDB currently uses \<code>emptyDir\</code> storage. Data remains available during normal page refreshes, but it is not guaranteed to survive MongoDB Pod recreation. PersistentVolumeClaim (PVC) configuration can be introduced to provide persistent storage.\</p>
+
