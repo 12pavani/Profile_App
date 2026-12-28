@@ -645,3 +645,70 @@ kubernetes   ClusterIP   10.96.0.1        &lt;none&gt;        443/TCP     46m
 mongodb      ClusterIP   10.103.232.208   &lt;none&gt;        27017/TCP   26m</code></pre>
 
 <p><strong>Result:</strong> MongoDB Pod is running, the Deployment has one available replica, and the MongoDB Service is accessible inside the Kubernetes cluster through ClusterIP.</p>
+
+ 
+<h3>10. Verifying Kubernetes Resources</h3>
+
+<p>After applying the Mongo Express Deployment and Service, verified all Kubernetes resources using the following commands:</p>
+
+<pre><code>kubectl get pods
+kubectl get deployments
+kubectl get services</code></pre>
+
+<p><b>Pod Status:</b></p>
+
+<pre><code>NAME                             READY   STATUS    RESTARTS
+mongo-express-7569944fdc-kvb9m   1/1     Running   0
+mongodb-85f8b54d7d-2j78t         1/1     Running   0</code></pre>
+
+<p>Both MongoDB and Mongo Express Pods reached the <code>Running</code> state with <code>1/1</code> containers ready.</p>
+
+<p><b>Deployment Status:</b></p>
+
+<pre><code>NAME            READY   UP-TO-DATE   AVAILABLE
+mongo-express   1/1     1            1
+mongodb         1/1     1            1</code></pre>
+
+<p><b>Service Status:</b></p>
+
+<pre><code>NAME            TYPE        CLUSTER-IP       PORT(S)
+mongo-express   ClusterIP   10.106.0.84      8081/TCP
+mongodb         ClusterIP   10.103.232.208   27017/TCP</code></pre>
+
+<h3>11. Accessing Mongo Express Using Port Forwarding</h3>
+
+<p>Since Mongo Express Service is configured with <code>ClusterIP</code>, it is accessible internally within the Kubernetes cluster.</p>
+
+<p>To access the Mongo Express UI from the local machine, used Kubernetes port forwarding:</p>
+
+<pre><code>kubectl port-forward service/mongo-express 8081:8081</code></pre>
+
+<p>Opened the following URL in the browser:</p>
+
+<pre><code>http://localhost:8081</code></pre>
+
+<p>The Mongo Express web interface opened successfully.</p>
+
+<p><b>Understanding Port Forwarding:</b></p>
+
+<ul>
+<li>Local port <code>8081</code> forwards traffic to Mongo Express Service port <code>8081</code>.</li>
+<li>Mongo Express communicates with MongoDB internally through the MongoDB Service using <code>mongodb:27017</code>.</li>
+<li>MongoDB does not require separate port forwarding to be accessed through Mongo Express.</li>
+<li>The port-forward command must remain running while accessing the UI.</li>
+</ul>
+
+<h3>12. Checking Existing Application Docker Images</h3>
+
+<p>Before deploying the Profile Backend and Frontend in Kubernetes, checked the locally available Docker images:</p>
+
+<pre><code>docker images</code></pre>
+
+<p>The following application images were available:</p>
+
+<pre><code>vislavathpavani5123/profile-backend:66
+vislavathpavani5123/profile-frontend:66</code></pre>
+
+<p>These are the existing application images that will be reused for Kubernetes deployment instead of building new images.</p>
+
+<p><b>Next Step:</b> Load the existing backend Docker image into Minikube and configure its Kubernetes Deployment and Service.</p>
