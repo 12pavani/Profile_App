@@ -25,7 +25,6 @@ Profile_App/
 │
 ├── frontend/
 ├── backend/
-├── ScreenShots/
 │
 ├── kubernetes/
 │   ├── mongodb-deployment.yaml
