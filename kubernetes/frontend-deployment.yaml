@@ -1,0 +1,26 @@
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: profile-frontend
+
+spec:
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: profile-frontend
+
+  template:
+    metadata:
+      labels:
+        app: profile-frontend
+
+    spec:
+      containers:
+        - name: profile-frontend
+          image: vislavathpavani5123/profile-frontend:66
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - containerPort: 3000

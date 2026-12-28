@@ -1,0 +1,30 @@
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: profile-backend
+
+spec:
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: profile-backend
+
+  template:
+    metadata:
+      labels:
+        app: profile-backend
+
+    spec:
+      containers:
+        - name: profile-backend
+          image: vislavathpavani5123/profile-backend:66
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - containerPort: 8000
+
+          env:
+            - name: MONGO_URI
+              value: "mongodb://admin:password@mongodb:27017/admin"
