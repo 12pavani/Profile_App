@@ -614,3 +614,34 @@ kubectl get pods -A</code></pre>
 <p align="center">
   Current milestone: Local Minikube cluster successfully started and node verified as Ready.
 </p>
+
+
+<h3>2.8 Final MongoDB Deployment Verification</h3>
+
+<p>
+After the MongoDB pod successfully started, the Deployment, Pod and Service resources were verified.
+</p>
+
+<p><strong>Command:</strong></p>
+
+<pre><code>kubectl get pods</code></pre>
+
+<pre><code>NAME                       READY   STATUS    RESTARTS   AGE
+mongodb-85f8b54d7d-2j78t   1/1     Running   0          25m</code></pre>
+
+<p><strong>Deployment verification:</strong></p>
+
+<pre><code>kubectl get deployments</code></pre>
+
+<pre><code>NAME      READY   UP-TO-DATE   AVAILABLE   AGE
+mongodb   1/1     1            1           26m</code></pre>
+
+<p><strong>Service verification:</strong></p>
+
+<pre><code>kubectl get services</code></pre>
+
+<pre><code>NAME         TYPE        CLUSTER-IP       EXTERNAL-IP   PORT(S)     AGE
+kubernetes   ClusterIP   10.96.0.1        &lt;none&gt;        443/TCP     46m
+mongodb      ClusterIP   10.103.232.208   &lt;none&gt;        27017/TCP   26m</code></pre>
+
+<p><strong>Result:</strong> MongoDB Pod is running, the Deployment has one available replica, and the MongoDB Service is accessible inside the Kubernetes cluster through ClusterIP.</p>
