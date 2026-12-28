@@ -294,66 +294,323 @@ Build the React app and serve static files in a multi-stage image, move credenti
 
 ## Kubernetes Extension 
 
-<h3>Local Kubernetes Setup</h3>
+<div align="center">
 
-<p>To begin exploring Kubernetes, Minikube and kubectl were installed on macOS using Homebrew.</p>
+<h1>Kubernetes Deployment – Profile App</h1>
 
-<h4>1. Install Minikube</h4>
+<p>
+  <b>Extending an existing containerized application with Kubernetes using Minikube and kubectl.</b>
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/Kubernetes-Learning%20in%20Progress-326CE5?logo=kubernetes&logoColor=white" alt="Kubernetes">
+  <img src="https://img.shields.io/badge/Minikube-Local%20Cluster-2E6DB4?logo=kubernetes&logoColor=white" alt="Minikube">
+  <img src="https://img.shields.io/badge/kubectl-Installed-326CE5?logo=kubernetes&logoColor=white" alt="kubectl">
+</p>
+
+</div>
+
+<hr>
+
+<h2>1. Objective</h2>
+
+<p>
+  The objective of this phase is to extend the existing containerized Profile App by learning Kubernetes and deploying its application components on a local Kubernetes cluster.
+</p>
+
+<p>
+  Minikube is used to run Kubernetes locally, while kubectl is used to interact with the cluster and manage Kubernetes resources.
+</p>
+
+<h2>2. Tools and Environment Setup</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>Tool</th>
+      <th>Purpose</th>
+      <th>Installation</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Minikube</td>
+      <td>Runs a local Kubernetes cluster</td>
+      <td>Homebrew</td>
+    </tr>
+    <tr>
+      <td>kubectl</td>
+      <td>Command-line tool to interact with Kubernetes</td>
+      <td>Homebrew</td>
+    </tr>
+    <tr>
+      <td>Docker</td>
+      <td>Container runtime considered as the Minikube driver</td>
+      <td>Docker Desktop environment</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>2.1 Install Minikube</h3>
+
+<p>Installed Minikube using Homebrew:</p>
 
 <pre><code>brew install minikube</code></pre>
 
-<p>Verify the installation:</p>
+<p>Verified the installation:</p>
 
 <pre><code>minikube version</code></pre>
 
-<p><b>Installed version:</b> v1.39.0</p>
+<p>Installed version:</p>
 
-<h4>2. Install kubectl</h4>
+<pre><code>minikube version: v1.39.0</code></pre>
+
+<h3>2.2 Install kubectl</h3>
+
+<p>Installed kubectl using Homebrew:</p>
 
 <pre><code>brew install kubectl</code></pre>
 
-<p>Verify the installation:</p>
+<p>Verified the client installation:</p>
 
 <pre><code>kubectl version --client</code></pre>
 
-<h4>3. Check Kubernetes Context</h4>
+<p>The client output showed:</p>
 
-<p>Check the currently configured Kubernetes context:</p>
+<ul>
+  <li>Client version: v1.36.1</li>
+  <li>Kustomize version: v5.8.1</li>
+</ul>
+
+<h2>3. Kubernetes Cluster Configuration</h2>
+
+<h3>3.1 Check Current Kubernetes Context</h3>
+
+<p>Initially, checked the current Kubernetes context:</p>
 
 <pre><code>kubectl config current-context</code></pre>
 
-<p>List available contexts:</p>
+<p>Output:</p>
+
+<pre><code>error: current-context is not set</code></pre>
+
+<p>Then checked the available contexts:</p>
 
 <pre><code>kubectl config get-contexts</code></pre>
 
-<p><b>Observation:</b> No current context was configured because a Kubernetes cluster had not yet been started successfully.</p>
+<p>At that point, no contexts were listed.</p>
 
-<h4>4. Start Minikube</h4>
+<p>
+  This was before the Minikube cluster was successfully started.
+</p>
+
+<h3>3.2 Start Minikube</h3>
 
 <p>Attempted to start the local Kubernetes cluster:</p>
 
 <pre><code>minikube start</code></pre>
 
-<p><b>Issue encountered:</b></p>
+<p>The initial attempt failed because Minikube could not use the Docker driver.</p>
 
-<p>Minikube attempted to use the Docker driver but failed because it could not connect to the Docker daemon.</p>
+<details>
+<summary><b>Initial startup error</b></summary>
 
-<pre><code>failed to connect to the docker API
-dial unix .../.docker/run/docker.sock:
+<pre><code>Unable to pick a default driver.
+
+docker: Not healthy
+
+failed to connect to the docker API at
+unix:///Users/vislavathpavani/.docker/run/docker.sock
+
+check if the path is correct and if the daemon is running:
+dial unix /Users/vislavathpavani/.docker/run/docker.sock:
 connect: no such file or directory</code></pre>
 
-<p>The Docker daemon needs to be accessible before Minikube can start using the Docker driver.</p>
+</details>
 
-<h3>Progress</h3>
+<h3>3.3 Successful Minikube Startup</h3>
+
+<p>
+  After the initial driver issue, Minikube was successfully started.
+</p>
+
+<p>
+  The exact corrective action was not recorded here, so no specific fix is assumed.
+</p>
+
+<h2>4. Verify Kubernetes Cluster</h2>
+
+<p>Once Minikube started successfully, checked the cluster nodes:</p>
+
+<pre><code>kubectl get nodes</code></pre>
+
+<p>Output:</p>
+
+<pre><code>NAME       STATUS   ROLES           AGE     VERSION
+minikube   Ready    control-plane   5m28s   v1.37.0</code></pre>
+
+<p>This confirms:</p>
 
 <ul>
-  <li>✓ Install Minikube using Homebrew.</li>
-  <li>✓ Verify Minikube installation.</li>
-  <li>✓ Install kubectl using Homebrew.</li>
-  <li>✓ Verify kubectl installation.</li>
-  <li>✓ Check Kubernetes context.</li>
-  <li>○ Resolve Docker daemon connectivity.</li>
-  <li>○ Start Minikube.</li>
-  <li>○ Verify Kubernetes cluster.</li>
-  <li>○ Explore Kubernetes resources.</li>
+  <li>A Kubernetes node named <code>minikube</code> is available.</li>
+  <li>The node status is <code>Ready</code>.</li>
+  <li>The node has the <code>control-plane</code> role.</li>
+  <li>The Kubernetes cluster version is <code>v1.37.0</code>.</li>
 </ul>
+
+<h2>5. Kubernetes Concepts Learned So Far</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>Concept</th>
+      <th>Explanation</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Kubernetes</td>
+      <td>A container orchestration platform used to manage containerized applications.</td>
+    </tr>
+    <tr>
+      <td>Minikube</td>
+      <td>A tool that runs a local Kubernetes cluster for learning and development.</td>
+    </tr>
+    <tr>
+      <td>kubectl</td>
+      <td>The command-line tool used to communicate with a Kubernetes cluster.</td>
+    </tr>
+    <tr>
+      <td>Node</td>
+      <td>A machine in a Kubernetes cluster that provides resources to run workloads.</td>
+    </tr>
+    <tr>
+      <td>Control Plane</td>
+      <td>The Kubernetes component responsible for managing the cluster.</td>
+    </tr>
+    <tr>
+      <td>Cluster Context</td>
+      <td>Configuration that identifies the Kubernetes cluster and user kubectl communicates with.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>6. Current Implementation Status</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>Task</th>
+      <th>Status</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Install Minikube</td>
+      <td>Completed</td>
+    </tr>
+    <tr>
+      <td>Install kubectl</td>
+      <td>Completed</td>
+    </tr>
+    <tr>
+      <td>Start Minikube cluster</td>
+      <td>Completed</td>
+    </tr>
+    <tr>
+      <td>Verify Kubernetes node</td>
+      <td>Completed – Node is Ready</td>
+    </tr>
+    <tr>
+      <td>Inspect cluster pods</td>
+      <td>Pending verification</td>
+    </tr>
+    <tr>
+      <td>Deploy MongoDB</td>
+      <td>Not yet verified</td>
+    </tr>
+    <tr>
+      <td>Deploy backend</td>
+      <td>Not yet verified</td>
+    </tr>
+    <tr>
+      <td>Deploy frontend</td>
+      <td>Not yet verified</td>
+    </tr>
+    <tr>
+      <td>Verify application access through Kubernetes</td>
+      <td>Pending</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>7. Next Steps</h2>
+
+<ul>
+  <li>Inspect Kubernetes system and cluster pods.</li>
+  <li>Review the MongoDB Deployment and Service YAML manifests.</li>
+  <li>Review the backend Deployment and Service YAML manifests.</li>
+  <li>Review the frontend Deployment and Service YAML manifests.</li>
+  <li>Apply the Kubernetes manifests.</li>
+  <li>Verify Pods, Deployments and Services using kubectl.</li>
+  <li>Understand how the frontend, backend and database communicate inside Kubernetes.</li>
+  <li>Test application access through the local Kubernetes environment.</li>
+</ul>
+
+<hr>
+
+<h2>8. Useful Kubernetes Commands</h2>
+
+<details>
+<summary><b>Minikube commands</b></summary>
+
+<pre><code># Check Minikube version
+minikube version
+
+# Start the local Kubernetes cluster
+minikube start
+
+# Check Minikube status
+minikube status
+
+# Stop the local cluster
+minikube stop</code></pre>
+
+</details>
+
+<details>
+<summary><b>kubectl commands</b></summary>
+
+<pre><code># Check kubectl client version
+kubectl version --client
+
+# Check current Kubernetes context
+kubectl config current-context
+
+# List configured contexts
+kubectl config get-contexts
+
+# Display cluster nodes
+kubectl get nodes
+
+# Display cluster information
+kubectl cluster-info
+
+# Display pods across all namespaces
+kubectl get pods -A</code></pre>
+
+<p>
+  The commands above are useful for continuing the setup. Only the installation, context checks and node verification described earlier have been confirmed as executed.
+</p>
+
+</details>
+
+<hr>
+
+<p align="center">
+  <b>Kubernetes implementation is in progress.</b>
+</p>
+
+<p align="center">
+  Current milestone: Local Minikube cluster successfully started and node verified as Ready.
+</p>
