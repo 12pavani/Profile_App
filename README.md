@@ -1127,3 +1127,175 @@ kubectl get pvc</code></pre>
 <p>
   <b>Next Step:</b> Configure Kubernetes ConfigMaps and Secrets to separate application configuration from Deployment manifests and manage sensitive credentials more securely.
 </p>
+
+<h3>23. ConfigMaps and Secrets</h3>
+
+<p>Kubernetes ConfigMaps and Secrets are used to separate application configuration and sensitive credentials from Deployment YAML files.</p>
+
+<p>In this project:</p>
+
+<ul>
+<li><b>ConfigMap:</b> Stores MongoDB connection details such as host, port, and database name.</li>
+<li><b>Secret:</b> Stores MongoDB username and password.</li>
+</ul>
+
+<h4>23.1 Create MongoDB ConfigMap</h4>
+
+<p>Created <code>kubernetes/mongodb-configmap.yaml</code> to store MongoDB connection details.</p>
+
+<pre lang="yaml"><code>apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mongodb-config
+data:
+  MONGO_HOST: "mongodb"
+  MONGO_PORT: "27017"
+  MONGO_DATABASE: "admin"</code></pre>
+
+<p><b>Apply the ConfigMap:</b></p>
+
+<pre lang="bash"><code>kubectl apply -f kubernetes/mongodb-configmap.yaml</code></pre>
+
+<p><b>Verify the ConfigMap:</b></p>
+
+<pre lang="bash"><code>kubectl get configmaps
+kubectl describe configmap mongodb-config</code></pre>
+
+<p>The ConfigMap was successfully created with three configuration values.</p>
+
+<h4>23.2 Create MongoDB Secret</h4>
+
+<p>Created a Kubernetes Secret named <code>mongodb-secret</code> to store MongoDB authentication credentials.</p>
+
+<p><b>Create the Secret:</b></p>
+
+<pre lang="bash"><code>kubectl create secret generic mongodb-secret \
+  --from-literal=MONGO_USERNAME=&lt;username&gt; \
+  --from-literal=MONGO_PASSWORD=&lt;password&gt;</code></pre>
+
+<p>The placeholders above represent the existing MongoDB credentials used in the local environment. The actual credentials should not be committed to a public GitHub repository.</p>
+
+<p><b>Verify the Secret:</b></p>
+
+<pre lang="bash"><code>kubectl get secrets</code></pre>
+
+<p>The Secret was successfully created with two data entries:</p>
+
+<ul>
+<li><code>MONGO_USERNAME</code></li>
+<li><code>MONGO_PASSWORD</code></li>
+</ul>
+
+<p>Kubernetes Secrets are base64-encoded by default. Base64 encoding alone does not provide encryption.</p>
+
+<h4>23.3 Update MongoDB Deployment</h4>
+
+<p>Updated <code>kubernetes/mongodb-deployment.yaml</code> to retrieve MongoDB root credentials from the Kubernetes Secret instead of hardcoding them in the Deployment.</p>
+
+<p><b>Updated environment variables:</b></p>
+
+<pre lang="yaml"><code>env:
+  - name: MONGO_INITDB_ROOT_USERNAME
+    valueFrom:
+      secretKeyRef:
+        name: mongodb-secret
+        key: MONGO_USERNAME
+
+  - name: MONGO_INITDB_ROOT_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        name: mongodb-secret
+        key: MONGO_PASSWORD</code></pre>
+
+<p>The <code>secretKeyRef</code> field references the Secret name and the corresponding key containing each credential.</p>
+
+<p><b>Apply the updated Deployment:</b></p>
+
+<pre lang="bash"><code>kubectl apply -f kubernetes/mongodb-deployment.yaml</code></pre>
+
+<p><b>Verify the Pods and PVC:</b></p>
+
+<pre lang="bash"><code>kubectl get pods
+kubectl get pvc</code></pre>
+
+<p>The updated MongoDB Pod reached <code>1/1 Running</code>, and the existing MongoDB PVC remained in the <code>Bound</code> state.</p>
+
+<h4>23.4 Update Backend Deployment</h4>
+
+<p>Updated <code>kubernetes/backend-deployment.yaml</code> to retrieve MongoDB connection details from the ConfigMap and authentication credentials from the Secret.</p>
+
+<p><b>ConfigMap references:</b></p>
+
+<pre lang="yaml"><code>- name: MONGO_HOST
+  valueFrom:
+    configMapKeyRef:
+      name: mongodb-config
+      key: MONGO_HOST
+
+- name: MONGO_PORT
+  valueFrom:
+    configMapKeyRef:
+      name: mongodb-config
+      key: MONGO_PORT
+
+- name: MONGO_DATABASE
+  valueFrom:
+    configMapKeyRef:
+      name: mongodb-config
+      key: MONGO_DATABASE</code></pre>
+
+<p><b>Secret references:</b></p>
+
+<pre lang="yaml"><code>- name: MONGO_USERNAME
+  valueFrom:
+    secretKeyRef:
+      name: mongodb-secret
+      key: MONGO_USERNAME
+
+- name: MONGO_PASSWORD
+  valueFrom:
+    secretKeyRef:
+      name: mongodb-secret
+      key: MONGO_PASSWORD</code></pre>
+
+<p><b>Construct MongoDB connection URI:</b></p>
+
+<pre lang="yaml"><code>- name: MONGO_URI
+  value: "mongodb://$(MONGO_USERNAME):$(MONGO_PASSWORD)@$(MONGO_HOST):$(MONGO_PORT)/$(MONGO_DATABASE)"</code></pre>
+
+<p>Kubernetes expands the previously defined environment variables when constructing the MongoDB connection URI.</p>
+
+<p><b>Apply the updated Backend Deployment:</b></p>
+
+<pre lang="bash"><code>kubectl apply -f kubernetes/backend-deployment.yaml</code></pre>
+
+<p><b>Verify the Pods:</b></p>
+
+<pre lang="bash"><code>kubectl get pods</code></pre>
+
+<p>Kubernetes created a new Backend Pod using the updated environment configuration and terminated the previous Pod.</p>
+
+<h4>23.5 Application Verification</h4>
+
+<p>After applying the ConfigMap and Secret changes, verified the application through the frontend.</p>
+
+<ol>
+<li>Opened the application at <code>http://localhost:3000</code>.</li>
+<li>Verified that the existing profile data loaded successfully.</li>
+<li>Updated an interest through the frontend.</li>
+<li>Confirmed that the updated data was displayed successfully.</li>
+</ol>
+
+<p>The application continued to work successfully after the configuration changes.</p>
+
+<h4>23.6 Key Takeaways</h4>
+
+<ul>
+<li>ConfigMaps separate non-sensitive configuration from application Deployment files.</li>
+<li>Secrets provide a dedicated Kubernetes resource for sensitive credentials.</li>
+<li><code>configMapKeyRef</code> retrieves individual configuration values from a ConfigMap.</li>
+<li><code>secretKeyRef</code> retrieves individual credentials from a Secret.</li>
+<li>Deployments can consume ConfigMaps and Secrets through environment variables.</li>
+</ul>
+
+<p><b>Outcome:</b> Successfully implemented Kubernetes ConfigMaps and Secrets for MongoDB and the Profile Backend, reducing hardcoded configuration and credentials in the Deployment manifests.</p>
