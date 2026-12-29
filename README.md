@@ -875,3 +875,39 @@ kubectl apply -f kubernetes/frontend-service.yaml\</code>\</pre>
 
 \<p>\<b>Key Takeaway:\</b> When Minikube is stopped or its Kubernetes API Server is unavailable, start the cluster using \<code>minikube start\</code> and verify its status before running kubectl commands such as port forwarding.\</p>
 
+\<h3>21. Planned Kubernetes Enhancements\</h3>
+
+\<p>After deploying the Profile Application using Kubernetes Deployments and Services, the next phase focuses on strengthening the application deployment with additional Kubernetes capabilities.\</p>
+
+\<p>The following functionalities will be implemented to improve storage management, configuration handling, application health monitoring, resource management, networking, and scalability.\</p>
+
+\<h4>Planned Functionalities\</h4>
+
+\<ol>
+  \<li>
+    \<b>PersistentVolume and PersistentVolumeClaim (PV and PVC)\</b>
+    \<p>Configure persistent storage for MongoDB so that application data can be retained when Pods are recreated.\</p>
+  \</li>
+  \<li>
+    \<b>ConfigMaps and Secrets\</b>
+    \<p>Separate application configuration from Deployment manifests and manage sensitive values such as database credentials using Kubernetes Secrets.\</p>
+  \</li>
+  \<li>
+    \<b>Liveness and Readiness Probes\</b>
+    \<p>Configure health checks to monitor application health and determine when containers are ready to receive traffic.\</p>
+  \</li>
+  \<li>
+    \<b>Resource Requests and Limits\</b>
+    \<p>Define CPU and memory requests and limits to manage container resource allocation.</p>
+  \</li>
+  \<li>
+    \<b>Ingress\</b>
+    \<p>Configure external HTTP access and routing to application Services using an Ingress Controller.\</p>
+  \</li>
+  \<li>
+    \<b>Scaling and Self-Healing\</b>
+    \<p>Practise scaling application replicas and verify how Kubernetes maintains the desired number of running Pods when a Pod becomes unavailable.\</p>
+  \</li>
+\</ol>
+
+\<p>\<b>Objective:\</b> Extend the existing Kubernetes deployment with practical cluster-management capabilities and prepare the application for automated deployment through Jenkins CI/CD integration.\</p>
