@@ -37,4 +37,6 @@ spec:
 
       volumes:
         - name: mongo-data
-          emptyDir: {}
+          # emptyDir: {}
+          persistentVolumeClaim:
+            claimName: mongodb-pvc
