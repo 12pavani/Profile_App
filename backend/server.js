@@ -50,17 +50,22 @@ app.use(express.json());
 app.use("/images", express.static(path.join(__dirname, "images")));
 
 // MongoDB Connection
-const uri =
-  "mongodb://admin:password@mongodb:27017/?authSource=admin";
+const uri = "mongodb://admin:password@mongodb:27017/?authSource=admin";
 
 const client = new MongoClient(uri);
 
 let usersCollection;
 
+// Track MongoDB connection status for Kubernetes Liveness and Readiness Probes
+let isDBConnected = false;
+
 // Connect to MongoDB
 async function connectDB() {
   try {
     await client.connect();
+
+    // Mark MongoDB as connected for Kubernetes Liveness and Readiness Probes
+    isDBConnected = true;
 
     const db = client.db("user-account");
     usersCollection = db.collection("users");
@@ -90,7 +95,6 @@ connectDB();
 //   }
 // });
 
-
 // GET Profile
 app.get("/profile", async (req, res) => {
   try {
@@ -101,8 +105,7 @@ app.get("/profile", async (req, res) => {
         name: "Vislavath Pavani",
         email: "pavani.vislavath@example.com",
         interests: "devops",
-        image:
-          "http://localhost:8000/images/profile.jpeg"
+        image: "http://localhost:8000/images/profile.jpeg",
       };
 
       await usersCollection.insertOne(user);
@@ -143,7 +146,6 @@ app.get("/profile", async (req, res) => {
 //   }
 // });
 
-
 // UPDATE Profile
 app.put("/profile", async (req, res) => {
   try {
@@ -153,24 +155,33 @@ app.put("/profile", async (req, res) => {
     await usersCollection.updateOne(
       {},
       {
-        $set: userData
+        $set: userData,
       },
       {
-        upsert: true
-      }
+        upsert: true,
+      },
     );
 
     const updatedUser = await usersCollection.findOne({});
 
     res.json({
       message: "Profile Updated",
-      user: updatedUser
+      user: updatedUser,
     });
   } catch (error) {
     console.error(error);
 
     res.status(500).json({
-      message: "Failed to update profile"
+      message: "Failed to update profile",
     });
   }
+});
+
+// Health-check endpoint for Kubernetes Liveness and Readiness Probes
+app.get("/health", (req, res) => {
+  if (isDBConnected) {
+    return res.status(200).json({ status: "UP" });
+  }
+
+  res.status(503).json({ status: "DOWN" });
 });
