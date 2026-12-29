@@ -25,6 +25,43 @@ spec:
           ports:
             - containerPort: 8000
 
+          # env:
+          #   - name: MONGO_URI
+          #     value: "mongodb://admin:password@mongodb:27017/admin"
+
           env:
+            # MongoDB connection details from ConfigMap
+            - name: MONGO_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: mongodb-config
+                  key: MONGO_HOST
+
+            - name: MONGO_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: mongodb-config
+                  key: MONGO_PORT
+
+            - name: MONGO_DATABASE
+              valueFrom:
+                configMapKeyRef:
+                  name: mongodb-config
+                  key: MONGO_DATABASE
+
+            # MongoDB credentials from Secret
+            - name: MONGO_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: mongodb-secret
+                  key: MONGO_USERNAME
+
+            - name: MONGO_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mongodb-secret
+                  key: MONGO_PASSWORD
+
+            # Construct MongoDB connection URI
             - name: MONGO_URI
-              value: "mongodb://admin:password@mongodb:27017/admin"
+              value: "mongodb://$(MONGO_USERNAME):$(MONGO_PASSWORD)@$(MONGO_HOST):$(MONGO_PORT)/$(MONGO_DATABASE)"

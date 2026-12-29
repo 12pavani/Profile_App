@@ -24,12 +24,26 @@ spec:
           ports:
             - containerPort: 27017
 
-          env:
-            - name: MONGO_INITDB_ROOT_USERNAME
-              value: admin
+          # env:
+          #   - name: MONGO_INITDB_ROOT_USERNAME
+          #     value: admin
 
-            - name: MONGO_INITDB_ROOT_PASSWORD
-              value: password
+          #   - name: MONGO_INITDB_ROOT_PASSWORD
+          #     value: password
+
+          # MongoDB root credentials are retrieved from Kubernetes Secret
+          env:
+              - name: MONGO_INITDB_ROOT_USERNAME
+                valueFrom:
+                  secretKeyRef:
+                    name: mongodb-secret
+                    key: MONGO_USERNAME
+
+              - name: MONGO_INITDB_ROOT_PASSWORD
+                valueFrom:
+                  secretKeyRef:
+                    name: mongodb-secret
+                    key: MONGO_PASSWORD
 
           volumeMounts:
             - name: mongo-data
@@ -38,5 +52,7 @@ spec:
       volumes:
         - name: mongo-data
           # emptyDir: {}
+          
+          # Mount persistent storage using the MongoDB PVC
           persistentVolumeClaim:
             claimName: mongodb-pvc
