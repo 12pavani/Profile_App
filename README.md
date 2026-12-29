@@ -838,3 +838,40 @@ kubectl apply -f kubernetes/frontend-service.yaml\</code>\</pre>
 
 \<p>\<b>Note:\</b> MongoDB currently uses \<code>emptyDir\</code> storage. Data remains available during normal page refreshes, but it is not guaranteed to survive MongoDB Pod recreation. PersistentVolumeClaim (PVC) configuration can be introduced to provide persistent storage.\</p>
 
+\<h3>20. Restarting Minikube and Restoring Kubernetes Connectivity\</h3>
+
+\<p>When attempting to access the application using port forwarding, encountered a connection error because the Kubernetes API Server was not responding.\</p>
+
+\<p>Checked the Minikube cluster status:\</p>
+
+\<pre>\<code>minikube status\</code>\</pre>
+
+\<p>Initially, the cluster showed the following status:\</p>
+
+\<ul> \<li>Host: Running\</li> \<li>Kubelet: Stopped\</li> \<li>API Server: Stopped\</li> \<li>Kubeconfig: Misconfigured\</li> \</ul>
+
+\<p>The issue occurred because the kubectl context was pointing to a stale Minikube API Server endpoint.\</p>
+
+\<p>Updated the Kubernetes context using:\</p>
+
+\<pre>\<code>minikube update-context\</code>\</pre>
+
+\<p>Started the Minikube cluster to restore the Kubernetes components:\</p>
+
+\<pre>\<code>minikube start\</code>\</pre>
+
+\<p>Verified the cluster status:\</p>
+
+\<pre>\<code>minikube status\</code>\</pre>
+
+\<p>After restarting Minikube, all components were running successfully:\</p>
+
+\<ul>
+\<li>Host: Running\</li>
+\<li>Kubelet: Running\</li>
+\<li>API Server: Running\</li>
+\<li>Kubeconfig: Configured\</li>
+\</ul>
+
+\<p>\<b>Key Takeaway:\</b> When Minikube is stopped or its Kubernetes API Server is unavailable, start the cluster using \<code>minikube start\</code> and verify its status before running kubectl commands such as port forwarding.\</p>
+
