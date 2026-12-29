@@ -920,3 +920,210 @@ kubectl get services</code></pre>
 </ol>
 
 <p><b>Objective:</b> Extend the existing Kubernetes deployment with practical cluster-management capabilities and prepare the application for automated deployment through Jenkins CI/CD integration.</p>
+
+<h3>22. Configuring PersistentVolume and PersistentVolumeClaim for MongoDB</h3>
+
+<p>
+  Initially, MongoDB was configured with an <code>emptyDir</code> volume to store database files inside the Kubernetes Pod. However, <code>emptyDir</code> storage is temporary and its data is lost when the Pod is deleted and recreated.
+</p>
+
+<p>
+  To ensure database data persists even when MongoDB Pods are recreated, Kubernetes PersistentVolume (PV) and PersistentVolumeClaim (PVC) were implemented.
+</p>
+
+<h4>1. Checking Existing Kubernetes Storage Resources</h4>
+
+<p>
+  Before configuring persistent storage, checked the existing Pods, PersistentVolumes, PersistentVolumeClaims, and StorageClasses.
+</p>
+
+<pre><code>kubectl get pods
+kubectl get pvc
+kubectl get pv
+kubectl get storageclass</code></pre>
+
+<p>Initially, no PersistentVolumes or PersistentVolumeClaims were available. Minikube provided the following default StorageClass:</p>
+
+<pre><code>NAME       PROVISIONER
+standard   k8s.io/minikube-hostpath</code></pre>
+
+<p>
+  The default <code>standard</code> StorageClass was selected for dynamic volume provisioning.
+</p>
+
+<h4>2. Creating a PersistentVolumeClaim</h4>
+
+<p>
+  Created a new YAML file named <code>mongodb-pvc.yaml</code> inside the <code>kubernetes/</code> directory.
+</p>
+
+<p>Configuration:</p>
+
+<pre><code>apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mongodb-pvc
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: standard
+  resources:
+    requests:
+      storage: 1Gi</code></pre>
+
+<p><b>Configuration details:</b></p>
+
+<ul>
+  <li><b>kind: PersistentVolumeClaim:</b> Defines a request for persistent storage.</li>
+  <li><b>ReadWriteOnce:</b> Allows the volume to be mounted as read-write by a single node.</li>
+  <li><b>storageClassName: standard:</b> Uses Minikube's default StorageClass.</li>
+  <li><b>storage: 1Gi:</b> Requests 1 GiB of storage.</li>
+</ul>
+
+<p>Applied the PVC configuration:</p>
+
+<pre><code>kubectl apply -f kubernetes/mongodb-pvc.yaml</code></pre>
+
+<h4>3. Verifying PersistentVolume and PersistentVolumeClaim</h4>
+
+<p>Verified the storage resources using:</p>
+
+<pre><code>kubectl get pvc
+kubectl get pv</code></pre>
+
+<p>
+  The PVC successfully reached the <code>Bound</code> status. Kubernetes automatically provisioned a corresponding PersistentVolume through the Minikube StorageClass.
+</p>
+
+<p><b>Verified configuration:</b></p>
+
+<ul>
+  <li>PVC Name: <code>mongodb-pvc</code></li>
+  <li>PVC Status: <code>Bound</code></li>
+  <li>Storage Capacity: <code>1Gi</code></li>
+  <li>Access Mode: <code>ReadWriteOnce</code></li>
+  <li>StorageClass: <code>standard</code></li>
+  <li>PV Status: <code>Bound</code></li>
+</ul>
+
+<h4>4. Updating the MongoDB Deployment</h4>
+
+<p>
+  Initially, the MongoDB Deployment used an <code>emptyDir</code> volume mounted at <code>/data/db</code>.
+</p>
+
+<p>Previous storage configuration:</p>
+
+<pre><code>volumes:
+  - name: mongo-data
+    emptyDir: {}</code></pre>
+
+<p>
+  Updated the file <code>kubernetes/mongodb-deployment.yaml</code> to use the newly created PVC instead of temporary storage.
+</p>
+
+<p>Updated storage configuration:</p>
+
+<pre><code>volumeMounts:
+  - name: mongo-data
+    mountPath: /data/db
+
+volumes:
+  - name: mongo-data
+    # emptyDir: {}
+    persistentVolumeClaim:
+      claimName: mongodb-pvc</code></pre>
+
+<p>
+  The existing volume mount path remained unchanged. Only the volume source was modified to reference <code>mongodb-pvc</code>.
+</p>
+
+<h4>5. Applying the Updated MongoDB Deployment</h4>
+
+<p>Applied the modified Deployment configuration:</p>
+
+<pre><code>kubectl apply -f kubernetes/mongodb-deployment.yaml</code></pre>
+
+<p>
+  Kubernetes updated the MongoDB Deployment and recreated its Pod with the PVC attached.
+</p>
+
+<p>Verified the running Pods and PVC:</p>
+
+<pre><code>kubectl get pods
+kubectl get pvc</code></pre>
+
+<p>
+  The new MongoDB Pod reached <code>1/1 Running</code>, and the PVC remained in <code>Bound</code> status.
+</p>
+
+<h4>6. Verifying Application Functionality</h4>
+
+<p>
+  Accessed the existing Profile Application through the frontend running at:
+</p>
+
+<pre><code>http://localhost:3000</code></pre>
+
+<p>
+  Updated the profile interest through the application UI and refreshed the browser to confirm that the application continued to save and retrieve profile data successfully.
+</p>
+
+<h4>7. Testing MongoDB Pod Recreation</h4>
+
+<p>
+  To verify whether persistent storage was working correctly, the existing MongoDB Pod was deliberately deleted. This was a controlled test to verify that the data was not dependent on the lifecycle of the original Pod.
+</p>
+
+<p>Identified the MongoDB Pod:</p>
+
+<pre><code>kubectl get pods</code></pre>
+
+<p>Deleted the original MongoDB Pod:</p>
+
+<pre><code>kubectl delete pod mongodb-5dc854fbd-szms2</code></pre>
+
+<p>
+  Since the MongoDB Deployment was configured with <code>replicas: 1</code>, Kubernetes automatically created a replacement Pod to maintain the desired state.
+</p>
+
+<p>Verified the replacement Pod:</p>
+
+<pre><code>kubectl get pods</code></pre>
+
+<p>
+  The replacement MongoDB Pod <code>mongodb-5dc854fbd-vsnhk</code> reached <code>1/1 Running</code> status.
+</p>
+
+<h4>8. Verifying Data Persistence After Pod Recreation</h4>
+
+<p>
+  Opened the Profile Application again and refreshed the browser to verify the previously updated profile interest.
+</p>
+
+<p>
+  The previously saved profile data was still available after the MongoDB Pod was deleted and recreated.
+</p>
+
+<p>
+  This confirmed that MongoDB was successfully using the PersistentVolumeClaim-backed storage instead of temporary Pod storage.
+</p>
+
+<h4>9. Key Takeaways</h4>
+
+<ul>
+  <li>Understood the difference between PersistentVolume and PersistentVolumeClaim.</li>
+  <li>Configured dynamic volume provisioning using Minikube's default StorageClass.</li>
+  <li>Integrated a PVC with the MongoDB Deployment.</li>
+  <li>Replaced temporary <code>emptyDir</code> storage with persistent storage.</li>
+  <li>Verified automatic MongoDB Pod recreation through the Deployment controller.</li>
+  <li>Successfully tested data persistence after Pod recreation.</li>
+</ul>
+
+<p>
+  <b>Result:</b> MongoDB persistent storage was successfully configured and tested. Application data remained available after the original MongoDB Pod was deleted and a replacement Pod was created.
+</p>
+
+<p>
+  <b>Next Step:</b> Configure Kubernetes ConfigMaps and Secrets to separate application configuration from Deployment manifests and manage sensitive credentials more securely.
+</p>
