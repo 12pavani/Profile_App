@@ -713,201 +713,210 @@ vislavathpavani5123/profile-frontend:66</code></pre>
 
 <p><b>Next Step:</b> Load the existing backend Docker image into Minikube and configure its Kubernetes Deployment and Service.</p>
 
+<h3>13. Loading Application Docker Images into Minikube</h3>
 
+<p>Loaded the existing Backend and Frontend Docker images into the Minikube environment.</p>
 
+<p><b>Backend Image:</b></p>
 
-\<h3>13. Loading Application Docker Images into Minikube\</h3>
+<pre><code>minikube image load vislavathpavani5123/profile-backend:66</code></pre>
 
-\<p>Loaded the existing Backend and Frontend Docker images into the Minikube environment.\</p>
+<p><b>Frontend Image:</b></p>
 
-\<p>\<b>Backend Image:\</b>\</p>
+<pre><code>minikube image load vislavathpavani5123/profile-frontend:66</code></pre>
 
-\<pre>\<code>minikube image load vislavathpavani5123/profile-backend:66\</code>\</pre>
+<p>Verified that both images were available inside Minikube:</p>
 
-\<p>\<b>Frontend Image:\</b>\</p>
+<pre><code>minikube image ls | grep profile</code></pre>
 
-\<pre>\<code>minikube image load vislavathpavani5123/profile-frontend:66\</code>\</pre>
+<h3>14. Deploying MongoDB in Kubernetes</h3>
 
-\<p>Verified that both images were available inside Minikube:\</p>
+<p>Created the MongoDB Deployment using <code>kubernetes/mongodb-deployment.yaml</code>.</p>
 
-\<pre>\<code>minikube image ls | grep profile\</code>\</pre>
+<p>Configured the MongoDB container with one replica, container port <code>27017</code>, root username and password through environment variables, and an <code>emptyDir</code> volume mounted at <code>/data/db</code>.</p>
 
-\<h3>14. Deploying MongoDB in Kubernetes\</h3>
+<p>Created <code>kubernetes/mongodb-service.yaml</code> to expose MongoDB internally using a ClusterIP Service on port <code>27017</code>.</p>
 
-\<p>Created the MongoDB Deployment using \<code>kubernetes/mongodb-deployment.yaml\</code>.\</p>
+<p>Applied both configurations:</p>
 
-\<p>Configured the MongoDB container with one replica, container port \<code>27017\</code>, root username and password through environment variables, and an \<code>emptyDir\</code> volume mounted at \<code>/data/db\</code>.\</p>
+<pre><code>kubectl apply -f kubernetes/mongodb-deployment.yaml
+kubectl apply -f kubernetes/mongodb-service.yaml</code></pre>
 
-\<p>Created \<code>kubernetes/mongodb-service.yaml\</code> to expose MongoDB internally using a ClusterIP Service on port \<code>27017\</code>.\</p>
+<h3>15. Deploying Mongo Express in Kubernetes</h3>
 
-\<p>Applied both configurations:\</p>
+<p>Created the Mongo Express Deployment using <code>kubernetes/mongo-express-deployment.yaml</code>.</p>
 
-\<pre>\<code>kubectl apply -f kubernetes/mongodb-deployment.yaml
-kubectl apply -f kubernetes/mongodb-service.yaml\</code>\</pre>
+<p>Configured Mongo Express to connect to MongoDB through the Kubernetes Service name:</p>
 
-\<h3>15. Deploying Mongo Express in Kubernetes\</h3>
+<pre><code>mongodb://admin:password@mongodb:27017/admin</code></pre>
 
-\<p>Created the Mongo Express Deployment using \<code>kubernetes/mongo-express-deployment.yaml\</code>.\</p>
+<p>Created <code>kubernetes/mongo-express-service.yaml</code> with a ClusterIP Service on port <code>8081</code>.</p>
 
-\<p>Configured Mongo Express to connect to MongoDB through the Kubernetes Service name:\</p>
+<p>Applied both configurations:</p>
 
-\<pre>\<code>mongodb://admin\:password\@mongodb:27017/admin\</code>\</pre>
+<pre><code>kubectl apply -f kubernetes/mongo-express-deployment.yaml
+kubectl apply -f kubernetes/mongo-express-service.yaml</code></pre>
 
-\<p>Created \<code>kubernetes/mongo-express-service.yaml\</code> with a ClusterIP Service on port \<code>8081\</code>.\</p>
+<p>Verified that both MongoDB and Mongo Express Pods were running successfully.</p>
 
-\<p>Applied both configurations:\</p>
+<h3>16. Deploying the Profile Backend in Kubernetes</h3>
 
-\<pre>\<code>kubectl apply -f kubernetes/mongo-express-deployment.yaml
-kubectl apply -f kubernetes/mongo-express-service.yaml\</code>\</pre>
+<p>Created the Backend Deployment using <code>kubernetes/backend-deployment.yaml</code>.</p>
 
-\<p>Verified that both MongoDB and Mongo Express Pods were running successfully.\</p>
+<p>Configured the Backend container with the existing Docker image, container port <code>8000</code>, and image pull policy <code>IfNotPresent</code>.</p>
 
-\<h3>16. Deploying the Profile Backend in Kubernetes\</h3>
+<p>Configured the <code>MONGO_URI</code> environment variable to connect to MongoDB through its Kubernetes Service:</p>
 
-\<p>Created the Backend Deployment using \<code>kubernetes/backend-deployment.yaml\</code>.\</p>
+<pre><code>mongodb://admin:password@mongodb:27017/admin</code></pre>
 
-\<p>Configured the Backend container with the existing Docker image, container port \<code>8000\</code>, and image pull policy \<code>IfNotPresent\</code>.\</p>
+<p>Created <code>kubernetes/backend-service.yaml</code> with a ClusterIP Service on port <code>8000</code>.</p>
 
-\<p>Configured the \<code>MONGO_URI\</code> environment variable to connect to MongoDB through its Kubernetes Service:\</p>
+<p>Applied both configurations:</p>
 
-\<pre>\<code>mongodb://admin\:password\@mongodb:27017/admin\</code>\</pre>
+<pre><code>kubectl apply -f kubernetes/backend-deployment.yaml
+kubectl apply -f kubernetes/backend-service.yaml</code></pre>
 
-\<p>Created \<code>kubernetes/backend-service.yaml\</code> with a ClusterIP Service on port \<code>8000\</code>.\</p>
+<h3>17. Deploying the Profile Frontend in Kubernetes</h3>
 
-\<p>Applied both configurations:\</p>
+<p>Before configuring the Frontend Deployment, checked the frontend source code to identify the backend API endpoint.</p>
 
-\<pre>\<code>kubectl apply -f kubernetes/backend-deployment.yaml
-kubectl apply -f kubernetes/backend-service.yaml\</code>\</pre>
+<pre><code>grep -rn "localhost:8000\|/profile" . --exclude-dir=node_modules --exclude-dir=.git</code></pre>
 
-\<h3>17. Deploying the Profile Frontend in Kubernetes\</h3>
+<p>The React application uses the following backend API endpoint:</p>
 
-\<p>Before configuring the Frontend Deployment, checked the frontend source code to identify the backend API endpoint.\</p>
+<pre><code>http://localhost:8000/profile</code></pre>
 
-\<pre>\<code>grep -rn "localhost:8000\\|/profile" . --exclude-dir=node_modules --exclude-dir=.git\</code>\</pre>
+<p>Created the Frontend Deployment using <code>kubernetes/frontend-deployment.yaml</code>.</p>
 
-\<p>The React application uses the following backend API endpoint:\</p>
+<p>Configured the Frontend container with the existing Docker image, container port <code>3000</code>, image pull policy <code>IfNotPresent</code>, and one replica.</p>
 
-\<pre>\<code>[http://localhost:8000/profile](http://localhost:8000/profile)\</code>\</pre>
+<p>Created <code>kubernetes/frontend-service.yaml</code> with a ClusterIP Service on port <code>3000</code>.</p>
 
-\<p>Created the Frontend Deployment using \<code>kubernetes/frontend-deployment.yaml\</code>.\</p>
+<p>Applied both configurations:</p>
 
-\<p>Configured the Frontend container with the existing Docker image, container port \<code>3000\</code>, image pull policy \<code>IfNotPresent\</code>, and one replica.\</p>
+<pre><code>kubectl apply -f kubernetes/frontend-deployment.yaml
+kubectl apply -f kubernetes/frontend-service.yaml</code></pre>
 
-\<p>Created \<code>kubernetes/frontend-service.yaml\</code> with a ClusterIP Service on port \<code>3000\</code>.\</p>
+<h3>18. Verifying Kubernetes Deployments and Services</h3>
 
-\<p>Applied both configurations:\</p>
+<p>Verified the status of all Pods, Deployments, and Services:</p>
 
-\<pre>\<code>kubectl apply -f kubernetes/frontend-deployment.yaml
-kubectl apply -f kubernetes/frontend-service.yaml\</code>\</pre>
+<pre><code>kubectl get pods
+kubectl get deployments
+kubectl get services</code></pre>
 
-\<h3>18. Verifying Kubernetes Deployments and Services\</h3>
+<p>All four application components were running successfully:</p>
 
-\<p>Verified the status of all Pods, Deployments, and Services:\</p>
+<ul>
+<li>MongoDB</li>
+<li>Mongo Express</li>
+<li>Profile Backend</li>
+<li>Profile Frontend</li>
+</ul>
 
-\<pre>\<code>kubectl get pods kubectl get deployments kubectl get services\</code>\</pre>
+<p>Each Deployment showed <code>1/1</code> ready.</p>
 
-\<p>All four application components were running successfully:\</p>
+<h3>19. Accessing the Application Using Port Forwarding</h3>
 
-\<ul> \<li>MongoDB\</li> \<li>Mongo Express\</li> \<li>Profile Backend\</li> \<li>Profile Frontend\</li> \</ul>
+<p>Since the Frontend and Backend Services use the ClusterIP type, configured port forwarding to access them from the local machine.</p>
 
-\<p>Each Deployment showed \<code>1/1\</code> ready.\</p>
+<p><b>Frontend:</b></p>
 
-\<h3>19. Accessing the Application Using Port Forwarding\</h3>
+<pre><code>kubectl port-forward service/profile-frontend 3000:3000</code></pre>
 
-\<p>Since the Frontend and Backend Services use the ClusterIP type, configured port forwarding to access them from the local machine.\</p>
+<p><b>Backend:</b></p>
 
-\<p>\<b>Frontend:\</b>\</p>
+<pre><code>kubectl port-forward service/profile-backend 8000:8000</code></pre>
 
-\<pre>\<code>kubectl port-forward service/profile-frontend 3000:3000\</code>\</pre>
+<p>Kept both port-forwarding sessions running in separate terminals.</p>
 
-\<p>\<b>Backend:\</b>\</p>
+<p>Accessed the React application through:</p>
 
-\<pre>\<code>kubectl port-forward service/profile-backend 8000:8000\</code>\</pre>
+<pre><code>http://localhost:3000</code></pre>
 
-\<p>Kept both port-forwarding sessions running in separate terminals.\</p>
+<p>The frontend communicates with the backend through:</p>
 
-\<p>Accessed the React application through:\</p>
+<pre><code>http://localhost:8000/profile</code></pre>
 
-\<pre>\<code>[http://localhost:3000](http://localhost:3000)\</code>\</pre>
+<p>Successfully accessed the application in the browser and tested updating the profile interest. After refreshing the page, the updated value was still displayed.</p>
 
-\<p>The frontend communicates with the backend through:\</p>
+<p><b>Note:</b> MongoDB currently uses <code>emptyDir</code> storage. Data remains available during normal page refreshes, but it is not guaranteed to survive MongoDB Pod recreation. PersistentVolumeClaim (PVC) configuration can be introduced to provide persistent storage.</p>
 
-\<pre>\<code>[http://localhost:8000/profile](http://localhost:8000/profile)\</code>\</pre>
+<h3>20. Restarting Minikube and Restoring Kubernetes Connectivity</h3>
 
-\<p>Successfully accessed the application in the browser and tested updating the profile interest. After refreshing the page, the updated value was still displayed.\</p>
+<p>When attempting to access the application using port forwarding, encountered a connection error because the Kubernetes API Server was not responding.</p>
 
-\<p>\<b>Note:\</b> MongoDB currently uses \<code>emptyDir\</code> storage. Data remains available during normal page refreshes, but it is not guaranteed to survive MongoDB Pod recreation. PersistentVolumeClaim (PVC) configuration can be introduced to provide persistent storage.\</p>
+<p>Checked the Minikube cluster status:</p>
 
-\<h3>20. Restarting Minikube and Restoring Kubernetes Connectivity\</h3>
+<pre><code>minikube status</code></pre>
 
-\<p>When attempting to access the application using port forwarding, encountered a connection error because the Kubernetes API Server was not responding.\</p>
+<p>Initially, the cluster showed the following status:</p>
 
-\<p>Checked the Minikube cluster status:\</p>
+<ul>
+<li>Host: Running</li>
+<li>Kubelet: Stopped</li>
+<li>API Server: Stopped</li>
+<li>Kubeconfig: Misconfigured</li>
+</ul>
 
-\<pre>\<code>minikube status\</code>\</pre>
+<p>The issue occurred because the kubectl context was pointing to a stale Minikube API Server endpoint.</p>
 
-\<p>Initially, the cluster showed the following status:\</p>
+<p>Updated the Kubernetes context using:</p>
 
-\<ul> \<li>Host: Running\</li> \<li>Kubelet: Stopped\</li> \<li>API Server: Stopped\</li> \<li>Kubeconfig: Misconfigured\</li> \</ul>
+<pre><code>minikube update-context</code></pre>
 
-\<p>The issue occurred because the kubectl context was pointing to a stale Minikube API Server endpoint.\</p>
+<p>Started the Minikube cluster to restore the Kubernetes components:</p>
 
-\<p>Updated the Kubernetes context using:\</p>
+<pre><code>minikube start</code></pre>
 
-\<pre>\<code>minikube update-context\</code>\</pre>
+<p>Verified the cluster status:</p>
 
-\<p>Started the Minikube cluster to restore the Kubernetes components:\</p>
+<pre><code>minikube status</code></pre>
 
-\<pre>\<code>minikube start\</code>\</pre>
+<p>After restarting Minikube, all components were running successfully:</p>
 
-\<p>Verified the cluster status:\</p>
+<ul>
+<li>Host: Running</li>
+<li>Kubelet: Running</li>
+<li>API Server: Running</li>
+<li>Kubeconfig: Configured</li>
+</ul>
 
-\<pre>\<code>minikube status\</code>\</pre>
+<p><b>Key Takeaway:</b> When Minikube is stopped or its Kubernetes API Server is unavailable, start the cluster using <code>minikube start</code> and verify its status before running kubectl commands such as port forwarding.</p>
 
-\<p>After restarting Minikube, all components were running successfully:\</p>
+<h3>21. Planned Kubernetes Enhancements</h3>
 
-\<ul>
-\<li>Host: Running\</li>
-\<li>Kubelet: Running\</li>
-\<li>API Server: Running\</li>
-\<li>Kubeconfig: Configured\</li>
-\</ul>
+<p>After deploying the Profile Application using Kubernetes Deployments and Services, the next phase focuses on strengthening the application deployment with additional Kubernetes capabilities.</p>
 
-\<p>\<b>Key Takeaway:\</b> When Minikube is stopped or its Kubernetes API Server is unavailable, start the cluster using \<code>minikube start\</code> and verify its status before running kubectl commands such as port forwarding.\</p>
+<p>The following functionalities will be implemented to improve storage management, configuration handling, application health monitoring, resource management, networking, and scalability.</p>
 
-\<h3>21. Planned Kubernetes Enhancements\</h3>
+<h4>Planned Functionalities</h4>
 
-\<p>After deploying the Profile Application using Kubernetes Deployments and Services, the next phase focuses on strengthening the application deployment with additional Kubernetes capabilities.\</p>
+<ol>
+<li>
+<b>PersistentVolume and PersistentVolumeClaim (PV and PVC)</b>
+<p>Configure persistent storage for MongoDB so that application data can be retained when Pods are recreated.</p>
+</li>
+<li>
+<b>ConfigMaps and Secrets</b>
+<p>Separate application configuration from Deployment manifests and manage sensitive values such as database credentials using Kubernetes Secrets.</p>
+</li>
+<li>
+<b>Liveness and Readiness Probes</b>
+<p>Configure health checks to monitor application health and determine when containers are ready to receive traffic.</p>
+</li>
+<li>
+<b>Resource Requests and Limits</b>
+<p>Define CPU and memory requests and limits to manage container resource allocation.</p>
+</li>
+<li>
+<b>Ingress</b>
+<p>Configure external HTTP access and routing to application Services using an Ingress Controller.</p>
+</li>
+<li>
+<b>Scaling and Self-Healing</b>
+<p>Practise scaling application replicas and verify how Kubernetes maintains the desired number of running Pods when a Pod becomes unavailable.</p>
+</li>
+</ol>
 
-\<p>The following functionalities will be implemented to improve storage management, configuration handling, application health monitoring, resource management, networking, and scalability.\</p>
-
-\<h4>Planned Functionalities\</h4>
-
-\<ol>
-  \<li>
-    \<b>PersistentVolume and PersistentVolumeClaim (PV and PVC)\</b>
-    \<p>Configure persistent storage for MongoDB so that application data can be retained when Pods are recreated.\</p>
-  \</li>
-  \<li>
-    \<b>ConfigMaps and Secrets\</b>
-    \<p>Separate application configuration from Deployment manifests and manage sensitive values such as database credentials using Kubernetes Secrets.\</p>
-  \</li>
-  \<li>
-    \<b>Liveness and Readiness Probes\</b>
-    \<p>Configure health checks to monitor application health and determine when containers are ready to receive traffic.\</p>
-  \</li>
-  \<li>
-    \<b>Resource Requests and Limits\</b>
-    \<p>Define CPU and memory requests and limits to manage container resource allocation.</p>
-  \</li>
-  \<li>
-    \<b>Ingress\</b>
-    \<p>Configure external HTTP access and routing to application Services using an Ingress Controller.\</p>
-  \</li>
-  \<li>
-    \<b>Scaling and Self-Healing\</b>
-    \<p>Practise scaling application replicas and verify how Kubernetes maintains the desired number of running Pods when a Pod becomes unavailable.\</p>
-  \</li>
-\</ol>
-
-\<p>\<b>Objective:\</b> Extend the existing Kubernetes deployment with practical cluster-management capabilities and prepare the application for automated deployment through Jenkins CI/CD integration.\</p>
+<p><b>Objective:</b> Extend the existing Kubernetes deployment with practical cluster-management capabilities and prepare the application for automated deployment through Jenkins CI/CD integration.</p>
