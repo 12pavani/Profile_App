@@ -19,7 +19,7 @@ spec:
     spec:
       containers:
         - name: profile-backend
-          image: vislavathpavani5123/profile-backend:66
+          image: vislavathpavani5123/profile-backend:67
           imagePullPolicy: IfNotPresent
 
           ports:
