@@ -25,6 +25,22 @@ spec:
           ports:
             - containerPort: 8000
 
+          # Liveness Probe: Restart the container if the backend becomes unhealthy
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 10
+
+          # Readiness Probe: Stop sending traffic if MongoDB is unavailable
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 5
+
           # env:
           #   - name: MONGO_URI
           #     value: "mongodb://admin:password@mongodb:27017/admin"

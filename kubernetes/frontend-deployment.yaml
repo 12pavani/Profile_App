@@ -24,3 +24,19 @@ spec:
 
           ports:
             - containerPort: 3000
+
+          # Liveness Probe: Check whether the frontend web server is responding
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 3000
+            initialDelaySeconds: 15
+            periodSeconds: 10
+
+          # Readiness Probe: Check whether the frontend can serve HTTP requests
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 5

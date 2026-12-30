@@ -8,6 +8,10 @@ metadata:
 spec:
   replicas: 1
 
+  # Recreate strategy: Stop the old MongoDB Pod before creating a new one
+  strategy:
+    type: Recreate
+
   selector:
     matchLabels:
       app: mongodb
@@ -23,6 +27,20 @@ spec:
           image: mongo
           ports:
             - containerPort: 27017
+
+          # Liveness Probe: Restart MongoDB if it stops accepting connections
+          livenessProbe:
+            tcpSocket:
+              port: 27017
+            initialDelaySeconds: 15
+            periodSeconds: 10
+
+          # Readiness Probe: Stop sending traffic if MongoDB is not accepting connections
+          readinessProbe:
+            tcpSocket:
+              port: 27017
+            initialDelaySeconds: 10
+            periodSeconds: 5
 
           # env:
           #   - name: MONGO_INITDB_ROOT_USERNAME
