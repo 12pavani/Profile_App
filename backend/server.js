@@ -49,35 +49,65 @@ app.use(cors());
 app.use(express.json());
 app.use("/images", express.static(path.join(__dirname, "images")));
 
-// MongoDB Connection
-const uri = "mongodb://admin:password@mongodb:27017/?authSource=admin";
+// // MongoDB Connection
+// const uri = "mongodb://admin:password@mongodb:27017/?authSource=admin";
+
+// MongoDB Connection string from environment variables
+const uri = process.env.MONGO_URI;
 
 const client = new MongoClient(uri);
 
 let usersCollection;
 
 // Track MongoDB connection status for Kubernetes Liveness and Readiness Probes
-let isDBConnected = false;
+// let isDBConnected = false;
+
+// // Connect to MongoDB
+// async function connectDB() {
+//   try {
+//     await client.connect();
+
+//     // Mark MongoDB as connected for Kubernetes Liveness and Readiness Probes
+//     isDBConnected = true;
+
+//     const db = client.db("user-account");
+//     usersCollection = db.collection("users");
+
+//     app.listen(8000, () => {
+//       console.log("Server running on port 8000");
+//     });
+//   } catch (error) {
+//     console.error("MongoDB Connection Failed:", error);
+//   }
+// }
+
+// connectDB();
 
 // Connect to MongoDB
 async function connectDB() {
   try {
     await client.connect();
 
-    // Mark MongoDB as connected for Kubernetes Liveness and Readiness Probes
-    isDBConnected = true;
+    // Mark MongoDB as connected for Kubernetes Readiness Probe
+    // isDBConnected = true;
 
     const db = client.db("user-account");
     usersCollection = db.collection("users");
 
-    app.listen(8000, () => {
-      console.log("Server running on port 8000");
-    });
   } catch (error) {
+    // Mark MongoDB as disconnected if the connection fails
+    // isDBConnected = false;
+
     console.error("MongoDB Connection Failed:", error);
   }
 }
 
+// Start the Express server independently of MongoDB connection
+app.listen(8000, () => {
+  console.log("Server running on port 8000");
+});
+
+// Initiate MongoDB connection after starting the Express server
 connectDB();
 
 // GET Profile --------------------- Error 1
@@ -177,11 +207,30 @@ app.put("/profile", async (req, res) => {
   }
 });
 
-// Health-check endpoint for Kubernetes Liveness and Readiness Probes
-app.get("/health", (req, res) => {
-  if (isDBConnected) {
-    return res.status(200).json({ status: "UP" });
-  }
+// // Health-check endpoint for Kubernetes Liveness and Readiness Probes
+// app.get("/health", (req, res) => {
+//   if (isDBConnected) {
+//     return res.status(200).json({ status: "UP" });
+//   }
 
-  res.status(503).json({ status: "DOWN" });
+//   res.status(503).json({ status: "DOWN" });
+// });
+
+// Liveness endpoint: Check whether the Node.js backend process is alive
+app.get("/health/live", (req, res) => {
+  res.status(200).json({ status: "UP" });
+});
+
+// Readiness endpoint: Check whether MongoDB is available to the backend
+app.get("/health/ready", async (req, res) => {
+  try {
+    // Send a ping command to MongoDB to verify connectivity
+    await client.db("admin").command({ ping: 1 });
+
+    // Return HTTP 200 when MongoDB is reachable
+    res.status(200).json({ status: "READY" });
+  } catch (error) {
+    // Return HTTP 503 when MongoDB is unavailable
+    res.status(503).json({ status: "NOT READY" });
+  }
 });
