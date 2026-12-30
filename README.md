@@ -1299,3 +1299,331 @@ kubectl get pvc</code></pre>
 </ul>
 
 <p><b>Outcome:</b> Successfully implemented Kubernetes ConfigMaps and Secrets for MongoDB and the Profile Backend, reducing hardcoded configuration and credentials in the Deployment manifests.</p>
+
+<h2>Liveness and Readiness Probes in Kubernetes</h2>
+
+<h3>1. Introduction</h3>
+<p>Kubernetes provides Liveness and Readiness Probes to monitor the health and availability of application containers.</p>
+<p>In this project, probes were implemented for MongoDB, Profile Backend, and Profile Frontend. Mongo Express was intentionally left without probes after troubleshooting an authentication-related issue.</p>
+
+<h3>2. Understanding Liveness and Readiness Probes</h3>
+<table>
+  <thead>
+    <tr>
+      <th>Probe</th>
+      <th>Purpose</th>
+      <th>Kubernetes Behaviour</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Liveness Probe</strong></td>
+      <td>Checks whether the container is functioning.</td>
+      <td>Restarts the container after repeated probe failures.</td>
+    </tr>
+    <tr>
+      <td><strong>Readiness Probe</strong></td>
+      <td>Checks whether the application is ready to receive traffic.</td>
+      <td>Removes the Pod from the Service's available endpoints until it becomes ready again. It does not restart the container.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>3. Backend Health Check Implementation</h3>
+<p>The backend is a Node.js application built using Express and connected to MongoDB.</p>
+<p>Initially, the Express server started only after establishing a MongoDB connection. This meant that if MongoDB was unavailable, the backend HTTP server would not start.</p>
+
+<h4>Step 1: Start Express independently of MongoDB</h4>
+<p>The startup sequence was modified so that the Express server starts independently, while the MongoDB connection is initiated afterwards.</p>
+<pre><code>// Connect to MongoDB
+async function connectDB() {
+  try {
+    await client.connect();
+
+    // Mark MongoDB as connected for Kubernetes Readiness Probe
+    // isDBConnected = true;
+
+    const db = client.db("user-account");
+    usersCollection = db.collection("users");
+
+  } catch (error) {
+    // Mark MongoDB as disconnected if the connection fails
+    // isDBConnected = false;
+
+    console.error("MongoDB Connection Failed:", error);
+  }
+}
+
+// Start the Express server independently of MongoDB connection
+app.listen(8000, () =&gt; {
+  console.log("Server running on port 8000");
+});
+
+// Initiate MongoDB connection after starting the Express server
+connectDB();</code></pre>
+<p>The previous <code>isDBConnected</code> flag-based implementation was retained as commented-out code for reference.</p>
+
+<h4>Step 2: Implement separate health endpoints</h4>
+<p><strong>Liveness Endpoint</strong></p>
+<pre><code>// Liveness endpoint: Check whether the Node.js backend process is alive
+app.get("/health/live", (req, res) =&gt; {
+  res.status(200).json({ status: "UP" });
+});</code></pre>
+<p>This endpoint returns HTTP 200 when the Express application responds successfully.</p>
+
+<p><strong>Readiness Endpoint</strong></p>
+<pre><code>// Readiness endpoint: Check whether MongoDB is available to the backend
+app.get("/health/ready", async (req, res) =&gt; {
+  try {
+    // Send a ping command to MongoDB to verify connectivity
+    await client.db("admin").command({ ping: 1 });
+
+    // Return HTTP 200 when MongoDB is reachable
+    res.status(200).json({ status: "READY" });
+  } catch (error) {
+    // Return HTTP 503 when MongoDB is unavailable
+    res.status(503).json({ status: "NOT READY" });
+  }
+});</code></pre>
+<p>The readiness endpoint checks MongoDB connectivity using a ping command.</p>
+<ul>
+  <li>HTTP 200 – MongoDB is reachable.</li>
+  <li>HTTP 503 – MongoDB is unavailable.</li>
+</ul>
+<p>The previous combined <code>/health</code> endpoint using <code>isDBConnected</code> was retained as commented-out code. Separate endpoints were introduced for liveness and readiness checks.</p>
+
+<h3>4. MongoDB Connection Through Environment Variables</h3>
+<p>Initially, the MongoDB connection URI was hardcoded in <code>backend/server.js</code>. It was changed to retrieve the connection string from an environment variable.</p>
+<pre><code>// MongoDB Connection string from environment variables
+const uri = process.env.MONGO_URI;</code></pre>
+<p>This allows the same backend application to work with Docker Compose and Kubernetes.</p>
+<ul>
+  <li><strong>Docker Compose:</strong> Supplies <code>MONGO_URI</code> through the backend service environment configuration.</li>
+  <li><strong>Kubernetes:</strong> Supplies MongoDB host, port, and database through a ConfigMap, and credentials through a Secret. The backend Deployment constructs <code>MONGO_URI</code> from these values.</li>
+</ul>
+
+<h3>5. Validate Backend JavaScript Syntax</h3>
+<p>Before building the updated Docker image, the backend JavaScript syntax was checked.</p>
+<pre><code>node --check backend/server.js</code></pre>
+<p>The command completed without any output, confirming that no JavaScript syntax errors were detected.</p>
+
+<h3>6. Build Updated Docker Images Using Jenkins</h3>
+<p>After implementing the health endpoints and updating the MongoDB connection URI, Jenkins Build 68 was executed to build and push updated Docker images.</p>
+<table>
+  <thead>
+    <tr>
+      <th>Component</th>
+      <th>Docker Image</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Profile Backend</td>
+      <td><code>vislavathpavani5123/profile-backend:68</code></td>
+    </tr>
+    <tr>
+      <td>Profile Frontend</td>
+      <td><code>vislavathpavani5123/profile-frontend:68</code></td>
+    </tr>
+  </tbody>
+</table>
+<p>The image tags were updated in the following Kubernetes Deployment files:</p>
+<ul>
+  <li><code>kubernetes/backend-deployment.yaml</code></li>
+  <li><code>kubernetes/frontend-deployment.yaml</code></li>
+</ul>
+<p>The updated deployments were applied to Minikube.</p>
+<pre><code>kubectl apply -f kubernetes/backend-deployment.yaml
+kubectl apply -f kubernetes/frontend-deployment.yaml</code></pre>
+
+<h3>7. Verify Backend Health Endpoints</h3>
+<p>Port forwarding was used to access the backend service from the local machine.</p>
+<pre><code>kubectl port-forward service/profile-backend 8000:8000</code></pre>
+<p><strong>Test Liveness:</strong></p>
+<pre><code>curl http://localhost:8000/health/live</code></pre>
+<p>Expected response:</p>
+<pre><code>{
+  "status": "UP"
+}</code></pre>
+<p><strong>Test Readiness:</strong></p>
+<pre><code>curl http://localhost:8000/health/ready</code></pre>
+<p>Expected response:</p>
+<pre><code>{
+  "status": "READY"
+}</code></pre>
+<p>Both endpoints returned the expected responses.</p>
+
+<h3>8. Configure Backend Liveness and Readiness Probes</h3>
+<p>The following configuration was added to the backend container in <code>kubernetes/backend-deployment.yaml</code>.</p>
+<pre><code># Liveness Probe: Restart the container if the backend becomes unhealthy
+livenessProbe:
+  httpGet:
+    path: /health/live
+    port: 8000
+  initialDelaySeconds: 15
+  periodSeconds: 10
+
+# Readiness Probe: Stop sending traffic if MongoDB is unavailable
+readinessProbe:
+  httpGet:
+    path: /health/ready
+    port: 8000
+  initialDelaySeconds: 10
+  periodSeconds: 5</code></pre>
+<p>Apply the updated Deployment:</p>
+<pre><code>kubectl apply -f kubernetes/backend-deployment.yaml</code></pre>
+<p>The backend Pod was inspected using:</p>
+<pre><code>kubectl describe pod &lt;backend-pod-name&gt;</code></pre>
+<p>Verification confirmed that both probes were configured, the Pod was Ready, and its restart count was zero.</p>
+
+<h3>9. Configure Frontend Liveness and Readiness Probes</h3>
+<p>The frontend application runs on port 3000. Both probes were configured to check the root endpoint (<code>/</code>).</p>
+<pre><code># Liveness Probe: Check whether the frontend web server is responding
+livenessProbe:
+  httpGet:
+    path: /
+    port: 3000
+  initialDelaySeconds: 15
+  periodSeconds: 10
+
+# Readiness Probe: Check whether the frontend can serve HTTP requests
+readinessProbe:
+  httpGet:
+    path: /
+    port: 3000
+  initialDelaySeconds: 10
+  periodSeconds: 5</code></pre>
+<p>Apply the updated Deployment:</p>
+<pre><code>kubectl apply -f kubernetes/frontend-deployment.yaml</code></pre>
+<p>The frontend Pod was inspected using:</p>
+<pre><code>kubectl describe pod &lt;frontend-pod-name&gt;</code></pre>
+<p>Verification confirmed that both probes were configured, the Pod was Ready, and its restart count was zero.</p>
+<p><strong>Note:</strong> The frontend probes verify that the frontend web server responds successfully. They do not verify backend or MongoDB connectivity.</p>
+
+<h3>10. Configure MongoDB Liveness and Readiness Probes</h3>
+<p>MongoDB runs on port 27017. TCP socket probes were configured to check whether MongoDB accepts connections on this port.</p>
+<pre><code># Liveness Probe: Restart MongoDB if it stops accepting connections
+livenessProbe:
+  tcpSocket:
+    port: 27017
+  initialDelaySeconds: 15
+  periodSeconds: 10
+
+# Readiness Probe: Stop sending traffic if MongoDB is not accepting connections
+readinessProbe:
+  tcpSocket:
+    port: 27017
+  initialDelaySeconds: 10
+  periodSeconds: 5</code></pre>
+<p>Apply the updated Deployment:</p>
+<pre><code>kubectl apply -f kubernetes/mongodb-deployment.yaml</code></pre>
+
+<h4>MongoDB PVC and Deployment Rollout Issue</h4>
+<p>During the MongoDB Deployment update, the default RollingUpdate strategy temporarily created two MongoDB Pods. Both Pods attempted to access the same persistent volume mounted at <code>/data/db</code>.</p>
+<p>The new MongoDB container failed with the following error:</p>
+<pre><code>DBPathInUse: Unable to lock the lock file: /data/db/mongod.lock
+Another mongod instance is already running on the /data/db directory</code></pre>
+<p>This occurred because the old MongoDB container was still using the persistent data directory when the new container attempted to start.</p>
+
+<h4>Solution: Use the Recreate Deployment Strategy</h4>
+<p>The following strategy was added under the MongoDB Deployment's <code>spec</code> section.</p>
+<pre><code># Recreate strategy: Stop the old MongoDB Pod before creating a new one
+strategy:
+  type: Recreate</code></pre>
+<p>The Recreate strategy terminates the existing Pod before creating its replacement, preventing two MongoDB instances from accessing the same persistent data directory simultaneously.</p>
+<p>The Deployment was applied again:</p>
+<pre><code>kubectl apply -f kubernetes/mongodb-deployment.yaml</code></pre>
+<p>After the rollout, the MongoDB Pod became healthy. Its liveness and readiness probes were verified using:</p>
+<pre><code>kubectl describe pod &lt;mongodb-pod-name&gt;</code></pre>
+<p><strong>Important:</strong> TCP probes verify that MongoDB accepts TCP connections on port 27017. They do not independently verify database authentication or query execution. The Recreate strategy also introduces a short period of downtime while MongoDB is being replaced.</p>
+
+<h3>11. Mongo Express: Why Probes Were Not Configured</h3>
+<p>Mongo Express is a web-based administrative interface for MongoDB and runs on port 8081.</p>
+<p>Initially, HTTP liveness and readiness probes were configured using the root endpoint (<code>/</code>).</p>
+<pre><code>livenessProbe:
+  httpGet:
+    path: /
+    port: 8081
+
+readinessProbe:
+  httpGet:
+    path: /
+    port: 8081</code></pre>
+<p>However, both probes repeatedly failed with HTTP 401 Unauthorized.</p>
+<pre><code>Liveness probe failed: HTTP probe failed with statuscode: 401
+Readiness probe failed: HTTP probe failed with statuscode: 401</code></pre>
+<p>The Mongo Express application logs confirmed that its web interface uses Basic Authentication.</p>
+<pre><code>Welcome to mongo-express 1.0.2
+Mongo Express server listening at http://0.0.0.0:8081
+basicAuth credentials are "admin:pass"</code></pre>
+<p>Since Kubernetes HTTP probes accessed the root endpoint without authentication, Mongo Express returned HTTP 401.</p>
+<p>This resulted in the following behaviour:</p>
+<ol>
+  <li>The readiness probe failed, and the Pod was marked NotReady.</li>
+  <li>The liveness probe repeatedly failed.</li>
+  <li>Kubernetes restarted the Mongo Express container.</li>
+  <li>The new Pod eventually entered <code>CrashLoopBackOff</code>.</li>
+</ol>
+<p><strong>Decision:</strong> The unsuccessful probe configurations were removed from the Mongo Express Deployment. Mongo Express was left without liveness and readiness probes because a suitable unauthenticated health endpoint had not been established.</p>
+<p>This does not prevent Kubernetes from running or managing the Mongo Express container.</p>
+
+<h3>12. Final Verification</h3>
+<p>After configuring probes for MongoDB, Profile Backend, and Profile Frontend, and removing the unsuccessful Mongo Express probes, all four application Pods were verified.</p>
+<pre><code>kubectl get pods</code></pre>
+<p>Final observed output:</p>
+<pre><code>NAME                                READY   STATUS    RESTARTS
+mongo-express-7569944fdc-kvb9m      1/1     Running   3
+mongodb-bc7c8f74-6qntz              1/1     Running   6
+profile-backend-697bfddfc5-2zrjv    1/1     Running   0
+profile-frontend-5fcbb6d99b-qtmkc   1/1     Running   0</code></pre>
+<table>
+  <thead>
+    <tr>
+      <th>Component</th>
+      <th>Liveness Probe</th>
+      <th>Readiness Probe</th>
+      <th>Verification</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>MongoDB</td>
+      <td>TCP port 27017</td>
+      <td>TCP port 27017</td>
+      <td>Passed</td>
+    </tr>
+    <tr>
+      <td>Profile Backend</td>
+      <td><code>/health/live</code></td>
+      <td><code>/health/ready</code></td>
+      <td>Passed</td>
+    </tr>
+    <tr>
+      <td>Profile Frontend</td>
+      <td><code>/</code> on port 3000</td>
+      <td><code>/</code> on port 3000</td>
+      <td>Passed</td>
+    </tr>
+    <tr>
+      <td>Mongo Express</td>
+      <td>Not configured</td>
+      <td>Not configured</td>
+      <td>Running without probes</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>13. Key Learnings</h3>
+<ul>
+  <li>Difference between liveness and readiness probes.</li>
+  <li>How Kubernetes restarts containers after repeated liveness probe failures.</li>
+  <li>How readiness probes control whether Pods receive Service traffic.</li>
+  <li>Implementing application-level HTTP health endpoints in Node.js and Express.</li>
+  <li>Checking MongoDB connectivity using a ping command.</li>
+  <li>Configuring HTTP and TCP socket probes.</li>
+  <li>Using ConfigMaps and Secrets for application configuration.</li>
+  <li>Understanding how persistent volumes affect MongoDB Pod replacement.</li>
+  <li>Troubleshooting failed probes using <code>kubectl describe pod</code> and <code>kubectl logs</code>.</li>
+  <li>Understanding why authentication-protected endpoints may not be suitable for unauthenticated HTTP probes.</li>
+</ul>
+<p>With these changes, liveness and readiness checks were successfully implemented and verified for MongoDB, Profile Backend, and Profile Frontend.</p>
