@@ -14,7 +14,8 @@ function UserProfile() {
   const fetchProfile = async () => {
     try {
       const response = await axios.get(
-        "http://localhost:8000/profile"
+        // "http://localhost:8000/profile"
+        "/profile"
       );
 
       setProfile(response.data);
@@ -34,7 +35,8 @@ function UserProfile() {
   const saveProfile = async () => {
     try {
       await axios.put(
-        "http://localhost:8000/profile",
+        // "http://localhost:8000/profile",
+        "/profile",
         profile
       );
 

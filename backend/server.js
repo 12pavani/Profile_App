@@ -73,7 +73,7 @@ app.get("/profile", async (req, res) => {
         name: "Vislavath Pavani",
         email: "pavani.vislavath@example.com",
         interests: "devops",
-        image: "http://localhost:8000/images/profile.jpeg",
+        image: "/images/profile.jpeg",
       };
 
       await usersCollection.insertOne(user);

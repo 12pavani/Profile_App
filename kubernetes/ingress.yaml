@@ -1,0 +1,40 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: profile-app-ingress
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - path: /profile
+            pathType: Prefix
+            backend:
+              service:
+                name: profile-backend
+                port:
+                  number: 8000
+
+          - path: /images
+            pathType: Prefix
+            backend:
+              service:
+                name: profile-backend
+                port:
+                  number: 8000
+
+          - path: /health
+            pathType: Prefix
+            backend:
+              service:
+                name: profile-backend
+                port:
+                  number: 8000
+
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: profile-frontend
+                port:
+                  number: 3000
