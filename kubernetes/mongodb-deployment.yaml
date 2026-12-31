@@ -25,6 +25,16 @@ spec:
       containers:
         - name: mongodb
           image: mongo
+
+          # Resource Requests and Limits
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+
           ports:
             - containerPort: 27017
 

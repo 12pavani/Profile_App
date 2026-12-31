@@ -21,6 +21,16 @@ spec:
       containers:
         - name: mongo-express
           image: mongo-express
+
+          # Resource Requests and Limits
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
+
           ports:
             - containerPort: 8081
 

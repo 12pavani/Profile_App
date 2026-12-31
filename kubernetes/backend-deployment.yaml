@@ -19,8 +19,17 @@ spec:
     spec:
       containers:
         - name: profile-backend
-          image: vislavathpavani5123/profile-backend:68
+          image: vislavathpavani5123/profile-backend:74
           imagePullPolicy: IfNotPresent
+
+          # Resource Requests and Limits
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
 
           ports:
             - containerPort: 8000
