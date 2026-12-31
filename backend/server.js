@@ -1,3 +1,4 @@
+
 // const express = require("express");
 // const cors = require("cors");
 
@@ -83,24 +84,60 @@ let usersCollection;
 
 // connectDB();
 
-// Connect to MongoDB
+// // Connect to MongoDB
+// async function connectDB() {
+//   try {
+//     await client.connect();
+
+//     // Mark MongoDB as connected for Kubernetes Readiness Probe
+//     // isDBConnected = true;
+
+//     const db = client.db("user-account");
+//     usersCollection = db.collection("users");
+
+//   } catch (error) {
+//     // Mark MongoDB as disconnected if the connection fails
+//     // isDBConnected = false;
+
+//     console.error("MongoDB Connection Failed:", error);
+//   }
+// }
+
+// NEW CODE START: Connect to MongoDB with automatic retry
 async function connectDB() {
-  try {
-    await client.connect();
+  // Continue retrying until MongoDB connection succeeds
+  while (true) {
+    try {
+      // Attempt to connect to MongoDB
+      await client.connect();
 
-    // Mark MongoDB as connected for Kubernetes Readiness Probe
-    // isDBConnected = true;
+      // Mark MongoDB as connected for Kubernetes Readiness Probe
+      // isDBConnected = true;
 
-    const db = client.db("user-account");
-    usersCollection = db.collection("users");
+      // Select the application database
+      const db = client.db("user-account");
 
-  } catch (error) {
-    // Mark MongoDB as disconnected if the connection fails
-    // isDBConnected = false;
+      // Initialize the users collection after successful connection
+      usersCollection = db.collection("users");
 
-    console.error("MongoDB Connection Failed:", error);
+      // Log successful MongoDB connection
+      console.log("MongoDB Connected Successfully");
+
+      // Exit the retry loop after successful connection
+      break;
+    } catch (error) {
+      // Mark MongoDB as disconnected if the connection fails
+      // isDBConnected = false;
+
+      // Log the MongoDB connection failure
+      console.error("MongoDB Connection Failed:", error.message);
+
+      // Wait 5 seconds before retrying the connection
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+    }
   }
 }
+// NEW CODE END
 
 // Start the Express server independently of MongoDB connection
 app.listen(8000, () => {
@@ -127,6 +164,13 @@ connectDB();
 
 // GET Profile
 app.get("/profile", async (req, res) => {
+  // NEW CODE: Check whether MongoDB collection is initialized
+  if (!usersCollection) {
+    return res.status(503).json({
+      message: "MongoDB is not ready yet",
+    });
+  }
+
   try {
     let user = await usersCollection.findOne({});
 
@@ -178,6 +222,13 @@ app.get("/profile", async (req, res) => {
 
 // UPDATE Profile
 app.put("/profile", async (req, res) => {
+  // NEW CODE: Check whether MongoDB collection is initialized
+  if (!usersCollection) {
+    return res.status(503).json({
+      message: "MongoDB is not ready yet",
+    });
+  }
+
   try {
     const { _id, ...userData } = req.body;
 
@@ -224,6 +275,11 @@ app.get("/health/live", (req, res) => {
 // Readiness endpoint: Check whether MongoDB is available to the backend
 app.get("/health/ready", async (req, res) => {
   try {
+    // NEW CODE: Check whether the application database collection is initialized
+    if (!usersCollection) {
+      return res.status(503).json({ status: "NOT READY" });
+    }
+
     // Send a ping command to MongoDB to verify connectivity
     await client.db("admin").command({ ping: 1 });
 
