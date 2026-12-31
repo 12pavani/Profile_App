@@ -19,7 +19,7 @@ spec:
     spec:
       containers:
         - name: profile-frontend
-          image: vislavathpavani5123/profile-frontend:74
+          image: vislavathpavani5123/profile-frontend:75
           imagePullPolicy: IfNotPresent
 
           # Resource Requests and Limits
