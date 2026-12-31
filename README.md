@@ -25,8 +25,8 @@
 
 - **CI/CD:** Jenkins builds images and pushes them to Docker Hub.
 - **Configuration:** ConfigMaps and Secrets separate settings and credentials from backend and database Deployments.
-- **Reliability:** Persistent storage (tested by deleting the MongoDB Pod) and health probes.
-- **Troubleshooting:** Resolved a database lock during rollout, probe 401 failures and a stale kubectl context.
+- **Reliability:** Persistent storage (tested by deleting the MongoDB Pod), health probes, and CPU/memory requests and limits (`Burstable` QoS).
+- **Troubleshooting:** Resolved a database lock during rollout, a frontend `OOMKilled` (exit code `137`) rollout failure, probe 401 failures and a stale kubectl context.
 
 ## Architecture & CI/CD Flow
 
@@ -65,7 +65,7 @@ All Services are `ClusterIP`. React runs in the browser, so it calls `localhost:
 | PV and PVC | ✅ Done |
 | ConfigMaps and Secrets | ✅ Done |
 | Liveness and Readiness Probes | ✅ Done |
-| Resource Requests and Limits | ⏳ Pending |
+| Resource Requests and Limits | ✅ Done |
 | Ingress | ⏳ Pending |
 | Scaling and Self-Healing | ⏳ Pending |
 
@@ -297,6 +297,7 @@ app.get("/health/ready", async (req, res) => {
 });
 ```
 
+- Mongo Express: probing `/` returned `401 Unauthorized`, so its probe config is commented out rather than reporting the container as unhealthy.
 - Verified with `curl` on both endpoints and `kubectl describe pod <pod-name>`.
 - Frontend probes do not check the backend or database.
 - TCP probes do not check MongoDB authentication or queries.
@@ -304,13 +305,45 @@ app.get("/health/ready", async (req, res) => {
 </details>
 
 <details>
-<summary><b>Resource Requests and Limits (TBD)</b></summary>
+<summary><b>Resource Requests and Limits</b></summary>
 
-- **Goal:** define CPU and memory requests and limits.
-- **Manifests changed:** TBD
-- **Config:** TBD
-- **Verification:** TBD
-- **Issues and fixes:** TBD
+- **Requests:** CPU and memory Kubernetes uses when scheduling a Pod onto a node.
+- **Limits:** maximum CPU and memory a container is allowed to use.
+
+**Minikube node capacity** (`kubectl describe nodes`): 8 CPU cores, ~3.82 GiB memory, 110 Pods.
+
+| Container | CPU request | CPU limit | Memory request | Memory limit |
+|---|---|---|---|---|
+| Frontend | `100m` | `500m` | `128Mi` | `512Mi` |
+| Backend | `100m` | `500m` | `128Mi` | `256Mi` |
+| MongoDB | `200m` | `500m` | `256Mi` | `512Mi` |
+| Mongo Express | `50m` | `200m` | `64Mi` | `128Mi` |
+
+```bash
+# Validate
+kubectl apply --dry-run=client -f kubernetes/frontend-deployment.yaml
+kubectl apply --dry-run=client -f kubernetes/backend-deployment.yaml
+kubectl apply --dry-run=client -f kubernetes/mongodb-deployment.yaml
+kubectl apply --dry-run=client -f kubernetes/mongo-express-deployment.yaml
+
+# Apply
+kubectl apply -f kubernetes/frontend-deployment.yaml
+kubectl apply -f kubernetes/backend-deployment.yaml
+kubectl apply -f kubernetes/mongodb-deployment.yaml
+kubectl apply -f kubernetes/mongo-express-deployment.yaml
+
+# Verify
+kubectl rollout status deployment/profile-frontend
+kubectl rollout status deployment/profile-backend
+kubectl rollout status deployment/mongodb
+kubectl rollout status deployment/mongo-express
+kubectl get pods
+kubectl get pods,pvc
+```
+
+- All four Pods were running and ready, with 0 restarts at final verification.
+- `mongodb-pvc` remained `Bound`, with the `/data/db` mount retained.
+- **QoS Class:** `Burstable` (verified with `kubectl describe pods`), because requests are lower than limits.
 
 </details>
 
@@ -344,6 +377,7 @@ app.get("/health/ready", async (req, res) => {
 |---|---|---|
 | `DBPathInUse` on `mongod.lock` | RollingUpdate ran two MongoDB Pods on one volume | `strategy: { type: Recreate }` (brief downtime) |
 | Mongo Express `CrashLoopBackOff` | HTTP probes got 401 from Basic Auth | Removed its probes; no unauthenticated health endpoint established |
+| Frontend `CrashLoopBackOff` / `OOMKilled` (exit code `137`) | `react-scripts start` exceeded the `256Mi` memory limit | Updated image tag `68` → `74` and raised memory limit `256Mi` → `512Mi` |
 | API Server stopped, kubeconfig misconfigured | Stale Minikube endpoint | `minikube update-context`, `minikube start`, `minikube status` |
 | Minikube "Unable to pick a default driver" | Docker daemon not reachable | Later started successfully; exact fix not recorded |
 | Invalid image name in Compose | `BUILD_NUMBER` unset | `export BUILD_NUMBER=local` |
@@ -385,6 +419,12 @@ It stops the old Pod before starting the new one, avoiding a data directory lock
 
 **Why not ping MongoDB in the liveness probe?**
 Restarting the backend would not fix a database outage. Readiness stops traffic instead.
+
+**Requests vs. Limits (and what is `Burstable` QoS)?**
+Requests are used for scheduling; limits cap usage. These Pods are `Burstable` because their requests are lower than their limits.
+
+**What causes `OOMKilled` (exit code `137`) and how did you fix it?**
+A container exceeding its memory limit can be killed. The frontend hit this at `256Mi`; I moved to image tag `74` and raised the limit to `512Mi`.
 
 **What does port-forwarding do?**
 It maps a local port to a `ClusterIP` Service while the command runs.
