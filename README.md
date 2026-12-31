@@ -435,7 +435,7 @@ curl -I http://127.0.0.1:<PORT>/                      # 200 OK
 curl -i http://127.0.0.1:<PORT>/profile               # 200 OK, profile JSON
 curl -I http://127.0.0.1:<PORT>/images/profile.jpeg   # 200 OK, image/jpeg
 curl -i http://127.0.0.1:<PORT>/health/ready          # {"status":"READY"}
-curl -i http://127.0.0.1:<PORT>/health/live           # responding
+curl -i http://127.0.0.1:<PORT>/health/live           # {"status": "UP"}
 ```
 
 </details>
