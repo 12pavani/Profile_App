@@ -19,12 +19,13 @@
 | Database | MongoDB, Mongo Express (admin UI) |
 | Containers | Two Dockerfiles, four-service Docker Compose |
 | CI/CD | Jenkins: [jenkins-gsl-profileApp](https://github.com/12pavani/jenkins-gsl-profileApp) |
-| Orchestration | Kubernetes, Minikube, kubectl |
+| Orchestration | Kubernetes, Minikube, kubectl, NGINX Ingress Controller |
 
 ## What This Project Demonstrates
 
 - **CI/CD:** Jenkins builds images and pushes them to Docker Hub.
 - **Configuration:** ConfigMaps and Secrets separate settings and credentials from backend and database Deployments.
+- **Networking:** Path-based routing to the frontend and backend through a single NGINX Ingress entry point.
 - **Reliability:** Persistent storage (tested by deleting the MongoDB Pod), health probes, and CPU/memory requests and limits (`Burstable` QoS).
 - **Troubleshooting:** Resolved a database lock during rollout, a frontend `OOMKilled` (exit code `137`) rollout failure, probe 401 failures and a stale kubectl context.
 
@@ -47,15 +48,16 @@ Kubernetes rollout is manual: update the image tags in the Deployment YAMLs, the
 
 ```mermaid
 flowchart LR
-    U["Browser"] -->|"port-forward 3000"| FE["profile-frontend"]
-    U -->|"port-forward 8000"| BE["profile-backend"]
+    U["Browser"] --> IN["NGINX Ingress"]
+    IN -->|"/"| FE["profile-frontend"]
+    IN -->|"/profile, /images, /health"| BE["profile-backend"]
     U -->|"port-forward 8081"| ME["mongo-express"]
     BE -->|"mongodb:27017"| DB["mongodb"]
     ME -->|"mongodb:27017"| DB
     DB --- PVC[("mongodb-pvc 1Gi")]
 ```
 
-All Services are `ClusterIP`. React runs in the browser, so it calls `localhost:8000/profile`.
+All application Services are `ClusterIP`. React calls the relative `/profile` URL, which Ingress routes to the backend. MongoDB and Mongo Express are not exposed through Ingress.
 
 ## Kubernetes Roadmap
 
@@ -66,7 +68,7 @@ All Services are `ClusterIP`. React runs in the browser, so it calls `localhost:
 | ConfigMaps and Secrets | ✅ Done |
 | Liveness and Readiness Probes | ✅ Done |
 | Resource Requests and Limits | ✅ Done |
-| Ingress | ⏳ Pending |
+| Ingress | ✅ Done |
 | Scaling and Self-Healing | ⏳ Pending |
 
 **Later goal:** automated Kubernetes deployment through Jenkins.
@@ -77,7 +79,7 @@ All Services are `ClusterIP`. React runs in the browser, so it calls `localhost:
 <summary><b>Application and API</b></summary>
 
 - `UserProfile.js` loads the profile with `useEffect`, holds state with `useState`, and saves edits (shows "Profile Updated").
-- The API address is hardcoded: `http://localhost:8000/profile`.
+- API requests use the relative URL `/profile`.
 - Database `user-account`, collection `users`.
 - The backend reads the connection string from `process.env.MONGO_URI`.
 - No login or input validation; CORS allows all origins. Learning setup, not production.
@@ -99,7 +101,7 @@ All Services are `ClusterIP`. React runs in the browser, so it calls `localhost:
 Profile_App/
 ├── backend/          # server.js, Dockerfile, images/profile.jpeg
 ├── frontend/         # public/, src/ (App.js, UserProfile.js, CSS), Dockerfile
-├── kubernetes/       # Deployments, Services, ConfigMap, PVC
+├── kubernetes/       # Deployments, Services, ConfigMap, PVC, Ingress
 ├── docker-compose.yaml
 ├── package.json
 └── README.md
@@ -348,13 +350,93 @@ kubectl get pods,pvc
 </details>
 
 <details>
-<summary><b>Ingress (TBD)</b></summary>
+<summary><b>Ingress</b></summary>
 
-- **Goal:** external HTTP access and routing through an Ingress Controller.
-- **Manifests changed:** TBD
-- **Config:** TBD
-- **Verification:** TBD
-- **Issues and fixes:** TBD
+Ingress gives the app a single HTTP entry point and routes requests to Services by path, using the NGINX Ingress Controller.
+
+```bash
+minikube addons enable ingress
+kubectl get pods -n ingress-nginx     # controller Running
+```
+
+```yaml
+# kubernetes/ingress.yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: profile-app-ingress
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - path: /profile
+            pathType: Prefix
+            backend:
+              service:
+                name: profile-backend
+                port:
+                  number: 8000
+          - path: /images
+            pathType: Prefix
+            backend:
+              service:
+                name: profile-backend
+                port:
+                  number: 8000
+          - path: /health
+            pathType: Prefix
+            backend:
+              service:
+                name: profile-backend
+                port:
+                  number: 8000
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: profile-frontend
+                port:
+                  number: 3000
+```
+
+| Request path | Service | Port |
+|---|---|---|
+| `/` | `profile-frontend` | 3000 |
+| `/profile` | `profile-backend` | 8000 |
+| `/images` | `profile-backend` | 8000 |
+| `/health` | `profile-backend` | 8000 |
+
+```bash
+kubectl apply --dry-run=client -f kubernetes/ingress.yaml
+kubectl apply -f kubernetes/ingress.yaml
+kubectl get ingress
+kubectl describe ingress profile-app-ingress
+```
+
+**Code changes:**
+
+- `frontend/src/UserProfile.js` uses relative URLs: `axios.get("/profile")` and `axios.put("/profile", profile)`.
+- `backend/server.js` sets the default image to `"/images/profile.jpeg"`.
+- The existing MongoDB profile record still needs to be checked for its old absolute image URL; the new default does not update existing records.
+
+**Access:**
+
+```bash
+minikube service ingress-nginx-controller -n ingress-nginx --url
+```
+
+The localhost port is assigned dynamically and may change on restart. This is local access, not a public URL.
+
+**Verification:**
+
+```bash
+curl -I http://127.0.0.1:<PORT>/                      # 200 OK
+curl -i http://127.0.0.1:<PORT>/profile               # 200 OK, profile JSON
+curl -I http://127.0.0.1:<PORT>/images/profile.jpeg   # 200 OK, image/jpeg
+curl -i http://127.0.0.1:<PORT>/health/ready          # {"status":"READY"}
+curl -i http://127.0.0.1:<PORT>/health/live           # responding
+```
 
 </details>
 
@@ -385,7 +467,7 @@ kubectl get pods,pvc
 | "Loading Profile..." stays | API call failed | Check browser console and backend logs |
 | Old default profile still shows | Data persisted in the volume | `docker compose down -v` (deletes data) |
 | New MongoDB password fails | Root credentials apply only to an empty volume | Recreate the volume or change it inside MongoDB |
-| App fails from another device | URLs point to `localhost` | Make URLs configurable |
+| Profile image URL may still point to `localhost` | New default does not update existing records | Check the stored profile record |
 | Frontend `npm test` fails | `App.test.js` expects "learn react" | Update the test |
 
 </details>
@@ -393,8 +475,8 @@ kubectl get pods,pvc
 <details>
 <summary><b>Interview Q&A</b></summary>
 
-**Why does the backend use `mongodb` but the frontend `localhost`?**
-The backend resolves service names inside the container network. React runs in the browser, outside it.
+**Why does the backend use `mongodb` but the frontend a relative URL?**
+The backend resolves service names inside the cluster network. React runs in the browser, so it calls `/profile` on the same host and Ingress routes it.
 
 **Does `depends_on` guarantee MongoDB is ready?**
 No, only start order. Use a healthcheck with `condition: service_healthy`.
@@ -425,6 +507,9 @@ Requests are used for scheduling; limits cap usage. These Pods are `Burstable` b
 
 **What causes `OOMKilled` (exit code `137`) and how did you fix it?**
 A container exceeding its memory limit can be killed. The frontend hit this at `256Mi`; I moved to image tag `74` and raised the limit to `512Mi`.
+
+**Ingress resource vs Ingress Controller?**
+The resource defines the routing rules; the controller (NGINX here) applies them.
 
 **What does port-forwarding do?**
 It maps a local port to a `ClusterIP` Service while the command runs.
@@ -460,15 +545,15 @@ docker compose down -v     # delete data
 
 ```bash
 minikube start
+minikube addons enable ingress
 kubectl create secret generic mongodb-secret \
   --from-literal=MONGO_USERNAME=<username> \
   --from-literal=MONGO_PASSWORD=<password>
 kubectl apply -f kubernetes/
-kubectl get pods,deployments,services,pvc
+kubectl get pods,deployments,services,pvc,ingress
 
 # Run each in its own terminal
-kubectl port-forward service/profile-frontend 3000:3000
-kubectl port-forward service/profile-backend 8000:8000
+minikube service ingress-nginx-controller -n ingress-nginx --url
 kubectl port-forward service/mongo-express 8081:8081
 ```
 
@@ -476,6 +561,6 @@ The Secret must match the credentials in the Mongo Express manifest.
 
 | Service | URL |
 |---|---|
-| Web app | http://localhost:3000 |
-| Profile API | http://localhost:8000/profile |
+| Web app (Ingress) | `http://127.0.0.1:<PORT>/` |
+| Profile API (Ingress) | `http://127.0.0.1:<PORT>/profile` |
 | Mongo Express (login required) | http://localhost:8081 |
