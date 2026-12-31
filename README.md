@@ -19,7 +19,7 @@
 | Database | MongoDB, Mongo Express (admin UI) |
 | Containers | Two Dockerfiles, four-service Docker Compose |
 | CI/CD | Jenkins: [jenkins-gsl-profileApp](https://github.com/12pavani/jenkins-gsl-profileApp) |
-| Orchestration | Kubernetes, Minikube, kubectl, NGINX Ingress Controller |
+| Orchestration | Kubernetes, Minikube, kubectl, NGINX Ingress Controller, HPA |
 
 ## What This Project Demonstrates
 
@@ -27,6 +27,7 @@
 - **Configuration:** ConfigMaps and Secrets separate settings and credentials from backend and database Deployments.
 - **Networking:** Path-based routing to the frontend and backend through a single NGINX Ingress entry point.
 - **Reliability:** Persistent storage (tested by deleting the MongoDB Pod), health probes, and CPU/memory requests and limits (`Burstable` QoS).
+- **Scaling:** Manual scaling, Pod self-healing and a CPU-based Horizontal Pod Autoscaler (scale-down verified).
 - **Troubleshooting:** Resolved a database lock during rollout, a frontend `OOMKilled` (exit code `137`) rollout failure, probe 401 failures and a stale kubectl context.
 
 ## Architecture & CI/CD Flow
@@ -51,6 +52,7 @@ flowchart LR
     U["Browser"] --> IN["NGINX Ingress"]
     IN -->|"/"| FE["profile-frontend"]
     IN -->|"/profile, /images, /health"| BE["profile-backend"]
+    HPA["HPA (1 to 5 replicas)"] -.-> BE
     U -->|"port-forward 8081"| ME["mongo-express"]
     BE -->|"mongodb:27017"| DB["mongodb"]
     ME -->|"mongodb:27017"| DB
@@ -69,7 +71,7 @@ All application Services are `ClusterIP`. React calls the relative `/profile` UR
 | Liveness and Readiness Probes | ✅ Done |
 | Resource Requests and Limits | ✅ Done |
 | Ingress | ✅ Done |
-| Scaling and Self-Healing | ⏳ Pending |
+| Scaling and Self-Healing | ✅ Done |
 
 **Later goal:** automated Kubernetes deployment through Jenkins.
 
@@ -101,7 +103,7 @@ All application Services are `ClusterIP`. React calls the relative `/profile` UR
 Profile_App/
 ├── backend/          # server.js, Dockerfile, images/profile.jpeg
 ├── frontend/         # public/, src/ (App.js, UserProfile.js, CSS), Dockerfile
-├── kubernetes/       # Deployments, Services, ConfigMap, PVC, Ingress
+├── kubernetes/       # Deployments, Services, ConfigMap, PVC, Ingress, HPA
 ├── docker-compose.yaml
 ├── package.json
 └── README.md
@@ -441,12 +443,89 @@ curl -i http://127.0.0.1:<PORT>/health/live           # {"status": "UP"}
 </details>
 
 <details>
-<summary><b>Scaling and Self-Healing (TBD)</b></summary>
+<summary><b>Scaling and Self-Healing</b></summary>
 
-- **Goal:** scale replicas and verify Pods are replaced when unavailable.
-- **Commands:** TBD
-- **Verification:** TBD
-- **Issues and fixes:** TBD
+A Deployment maintains the desired number of Pod replicas, and its Service routes traffic to the ready ones.
+
+**Manual scaling (backend, 1 → 3 replicas):**
+
+```bash
+kubectl get deployments
+kubectl scale deployment profile-backend --replicas=3
+kubectl get pods -l app=profile-backend          # 3 Running
+kubectl get deployment profile-backend           # READY 3/3
+kubectl get endpoints profile-backend            # 3 Pod IPs on port 8000
+```
+
+**Pod self-healing:** deleted one backend Pod; the Deployment created a replacement while the other two kept running.
+
+```bash
+kubectl delete pod <backend-pod-name>
+kubectl get pods -l app=profile-backend
+```
+
+**Restart policy:** the backend uses `Always`, the default for Deployment-managed Pods.
+
+```bash
+kubectl get deployment profile-backend -o jsonpath='{.spec.template.spec.restartPolicy}'
+# Always
+```
+
+- **Container restart:** the kubelet restarts a terminated container inside the same Pod.
+- **Pod replacement:** the Deployment controller replaces a deleted Pod.
+
+**Horizontal Pod Autoscaler (HPA):**
+
+```bash
+minikube addons enable metrics-server
+kubectl get deployment metrics-server -n kube-system
+kubectl top pods          # backend used about 6m-9m CPU per Pod
+```
+
+```yaml
+# kubernetes/profile-backend-hpa.yaml
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: profile-backend-hpa
+  namespace: default
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: profile-backend
+  minReplicas: 1
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 50    # about 50m of the 100m request
+```
+
+```bash
+kubectl apply --dry-run=client -f kubernetes/profile-backend-hpa.yaml
+kubectl apply -f kubernetes/profile-backend-hpa.yaml
+kubectl get hpa
+kubectl describe hpa profile-backend-hpa    # AbleToScale, ScalingActive, ValidMetricFound
+kubectl get hpa -w
+```
+
+**Observed scale-down** (after the stabilization period):
+
+| CPU utilization | Backend replicas |
+|---|---|
+| 7% | 3 |
+| 8% | 3 |
+| 6% | 3 |
+| 4% | 1 |
+| 5% | 1 |
+| 7% | 1 |
+
+- The backend went from 3 to 1 replica automatically; the other Deployments stayed at 1/1.
+- Scale-up (up to 5 replicas) is configured but was not demonstrated, as CPU usage stayed low.
 
 </details>
 
@@ -511,6 +590,12 @@ A container exceeding its memory limit can be killed. The frontend hit this at `
 **Ingress resource vs Ingress Controller?**
 The resource defines the routing rules; the controller (NGINX here) applies them.
 
+**Container restart vs Pod replacement?**
+The kubelet restarts a container within its Pod; the Deployment controller creates a new Pod when one is deleted.
+
+**Manual scaling vs HPA?**
+`kubectl scale` sets a fixed replica count. HPA adjusts it between set limits based on metrics such as CPU, measured against requests.
+
 **What does port-forwarding do?**
 It maps a local port to a `ClusterIP` Service while the command runs.
 
@@ -546,11 +631,12 @@ docker compose down -v     # delete data
 ```bash
 minikube start
 minikube addons enable ingress
+minikube addons enable metrics-server
 kubectl create secret generic mongodb-secret \
   --from-literal=MONGO_USERNAME=<username> \
   --from-literal=MONGO_PASSWORD=<password>
 kubectl apply -f kubernetes/
-kubectl get pods,deployments,services,pvc,ingress
+kubectl get pods,deployments,services,pvc,ingress,hpa
 
 # Run each in its own terminal
 minikube service ingress-nginx-controller -n ingress-nginx --url
