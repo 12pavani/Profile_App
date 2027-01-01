@@ -25,12 +25,25 @@ function UserProfile() {
   //   }
   // };
 
-  const fetchProfile = async () => {
+  // const fetchProfile = async () => {
+  //   try {
+  //     const response = await axios.get("/profile");
+  //     setProfile(response.data);
+  //   } catch (error) {
+  //     console.log(error);
+  //   } finally {
+  //     setLoading(false);
+  //   }
+  // };
+
+    const fetchProfile = async () => {
     try {
-      const response = await axios.get("/profile");
+      const response = await axios.get("/profile", {
+        timeout: 10000,
+      });
       setProfile(response.data);
     } catch (error) {
-      console.log(error);
+      console.log("Failed to fetch profile:", error);
     } finally {
       setLoading(false);
     }
