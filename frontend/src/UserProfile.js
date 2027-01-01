@@ -11,41 +11,17 @@ function UserProfile() {
     fetchProfile();
   }, []);
 
-  // const fetchProfile = async () => {
-  //   try {
-  //     const response = await axios.get(
-  //       // "http://localhost:8000/profile"
-  //       "/profile"
-  //     );
-
-  //     setProfile(response.data);
-  //     setLoading(false);
-  //   } catch (error) {
-  //     console.log(error);
-  //   }
-  // };
-
-  // const fetchProfile = async () => {
-  //   try {
-  //     const response = await axios.get("/profile");
-  //     setProfile(response.data);
-  //   } catch (error) {
-  //     console.log(error);
-  //   } finally {
-  //     setLoading(false);
-  //   }
-  // };
-
-    const fetchProfile = async () => {
+  const fetchProfile = async () => {
     try {
-      const response = await axios.get("/profile", {
-        timeout: 10000,
-      });
+      const response = await axios.get(
+        // "http://localhost:8000/profile"
+        "/profile"
+      );
+
       setProfile(response.data);
-    } catch (error) {
-      console.log("Failed to fetch profile:", error);
-    } finally {
       setLoading(false);
+    } catch (error) {
+      console.log(error);
     }
   };
 
