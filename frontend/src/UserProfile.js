@@ -11,24 +11,35 @@ function UserProfile() {
     fetchProfile();
   }, []);
 
+  // const fetchProfile = async () => {
+  //   try {
+  //     const response = await axios.get(
+  //       // "http://localhost:8000/profile"
+  //       "/profile"
+  //     );
+
+  //     setProfile(response.data);
+  //     setLoading(false);
+  //   } catch (error) {
+  //     console.log(error);
+  //   }
+  // };
+
   const fetchProfile = async () => {
     try {
-      const response = await axios.get(
-        // "http://localhost:8000/profile"
-        "/profile"
-      );
-
+      const response = await axios.get("/profile");
       setProfile(response.data);
-      setLoading(false);
     } catch (error) {
       console.log(error);
+    } finally {
+      setLoading(false);
     }
   };
 
   const handleChange = (e) => {
     setProfile({
       ...profile,
-      [e.target.name]: e.target.value
+      [e.target.name]: e.target.value,
     });
   };
 
@@ -37,7 +48,7 @@ function UserProfile() {
       await axios.put(
         // "http://localhost:8000/profile",
         "/profile",
-        profile
+        profile,
       );
 
       alert("Profile Updated");
@@ -59,12 +70,7 @@ function UserProfile() {
   return (
     <div className="container">
       <div className="card">
-
-        <img
-          src={profile.image}
-          alt="profile"
-          className="profile-image"
-        />
+        <img src={profile.image} alt="profile" className="profile-image" />
 
         {!editing ? (
           <>
@@ -80,25 +86,13 @@ function UserProfile() {
               {profile.interests}
             </p>
 
-            <button
-              onClick={() => setEditing(true)}
-            >
-              Edit Profile
-            </button>
+            <button onClick={() => setEditing(true)}>Edit Profile</button>
           </>
         ) : (
           <>
-            <input
-              name="name"
-              value={profile.name}
-              onChange={handleChange}
-            />
+            <input name="name" value={profile.name} onChange={handleChange} />
 
-            <input
-              name="email"
-              value={profile.email}
-              onChange={handleChange}
-            />
+            <input name="email" value={profile.email} onChange={handleChange} />
 
             <input
               name="interests"
@@ -106,12 +100,9 @@ function UserProfile() {
               onChange={handleChange}
             />
 
-            <button onClick={saveProfile}>
-              Save Profile
-            </button>
+            <button onClick={saveProfile}>Save Profile</button>
           </>
         )}
-
       </div>
     </div>
   );
